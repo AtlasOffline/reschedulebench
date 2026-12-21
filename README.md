@@ -1,10 +1,33 @@
 # RescheduleBench
 
-**Should this notice change the calendar?** Test a meeting extractor on 50 fictional notice pairs. See which moves it invented, which it missed and which dates, times or venues it got wrong.
+**Does this update confirm a new date, time or venue?** Test a meeting extractor on 50 fictional notice pairs. The scorer reports false moves, missed moves and incorrect details separately.
 
 Node.js 24 · Offline scoring · No dependencies or API key · [MIT](LICENSE)
 
-[Replay the results](#replay-the-results) · [Try your extractor](#try-your-extractor) · [Read the evaluation protocol](protocol/README.md)
+Grok 4.7 got **[49/50](evaluations/grok-4.7/README.md)** right. It missed a meeting that moved online. On **18 new cases**, the [original prompt scored 15/18 and the clarified prompt scored 18/18](follow-up/grok-4.7/README.md).
+
+## Replay the results
+
+Run these commands from the repository root with Node.js 24. They score saved predictions offline. There is nothing to install beyond Node.js.
+
+```sh
+node score.mjs --split evaluations/grok-4.7/predictions.jsonl
+node follow-up/compare.mjs follow-up/grok-4.7/original.jsonl follow-up/grok-4.7/clarified.jsonl
+```
+
+The first command shows the full score, followed by the original six cases and the 44 additions.
+
+```text
+Full set
+Correct: 49/50
+False changes: 0
+Missed changes: 1 — nb-41
+Wrong details: 0
+```
+
+The second command shows where the two prompts disagreed. The separate repeat of case 41 stays out of both follow-up scores.
+
+[Try your extractor](#try-your-extractor) · [Compare synthetic examples](#two-ways-to-get-4950) · [Read the evaluation protocol](protocol/README.md)
 
 ## The meeting that moved without changing time
 
@@ -41,26 +64,6 @@ With the clarification, Grok caught three more moves and made no false changes. 
 
 [See the paired results and token breakdown](follow-up/grok-4.7/README.md) · [Inspect the study design](follow-up/README.md)
 
-## Replay the results
-
-From the repository root, run these commands with Node.js 24. They score saved predictions locally. They make no model calls.
-
-```sh
-node score.mjs --split evaluations/grok-4.7/predictions.jsonl
-node follow-up/compare.mjs follow-up/grok-4.7/original.jsonl follow-up/grok-4.7/clarified.jsonl
-node --test
-```
-
-The first command starts with the full result, then separates the original six examples from the 44 additions.
-
-```text
-Full set
-Correct: 49/50
-False changes: 0
-Missed changes: 1 — nb-41
-Wrong details: 0
-```
-
 ## Try your extractor
 
 1. Read [notices.jsonl](notices.jsonl). Give the extractor just `before` and `after` for one meeting at a time. The [starter script](protocol/README.md) shows how to attach IDs locally.
@@ -82,7 +85,13 @@ An extra schedule counts as a false change. A missing replacement counts as a mi
 
 ## Two ways to get 49/50
 
-Run `node score.mjs examples/flawed.jsonl`. This **synthetic** example moves the ferry meeting before the vote. It earns the same total as the original Grok run, with the opposite error.
+The **synthetic** flawed example moves the ferry meeting before the vote. It earns the same total as the original Grok run, with the opposite error.
+
+```sh
+node score.mjs examples/predictions.jsonl
+node score.mjs examples/flawed.jsonl
+node score.mjs examples/abstain.jsonl
+```
 
 | Synthetic file | Score | What it checks |
 | --- | ---: | --- |
@@ -94,6 +103,8 @@ These are public, fictional English cases. The balanced 50-case set helps compar
 
 ## Contributing
 
-Share a fictional before/after pair, the expected replacement or empty list, and the wording that decides it. Keep personal information and private documents out of issues and test files. Run `node --test` before submitting changes.
+Share a fictional before/after pair, the expected replacement or empty list, and the wording that decides it. Keep personal information and private documents out of issues and test files.
+
+Run `node --test` offline to check validation, scoring and both saved evaluations.
 
 [MIT](LICENSE) covers the code, tests and synthetic examples.
