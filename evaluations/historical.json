@@ -1,0 +1,17 @@
+{
+  "main": {
+    "requests": 50,
+    "costUsd": 0.176456,
+    "medianLatencyMs": 2789.5
+  },
+  "original": {
+    "requests": 18,
+    "costUsd": 0.074576,
+    "medianLatencyMs": 3954.5
+  },
+  "clarified": {
+    "requests": 18,
+    "costUsd": 0.059228,
+    "medianLatencyMs": 3996.5
+  }
+}

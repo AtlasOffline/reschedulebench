@@ -49,19 +49,23 @@ export function checkNotice(row) {
   }
 }
 
+// Both the single-file CLI and the comparison report use this exact decision.
+export function decision([answer], [guess]) {
+  if (!answer && guess) return { type: 'false' };
+  if (answer && !guess) return { type: 'missed' };
+  const fields = details.filter(field => answer?.[field] !== guess?.[field]);
+  return { type: fields.length ? 'wrong' : 'correct', fields };
+}
+
 export function score(ids, expected, predictions) {
   const falseChanges = [], missed = [], wrong = [];
   let correct = 0;
   for (const id of ids) {
-    const [answer] = expected.get(id).changes;
-    const [guess] = predictions.get(id).changes;
-    if (!answer && guess) falseChanges.push(id);
-    else if (answer && !guess) missed.push(id);
-    else {
-      const fields = details.filter(field => answer?.[field] !== guess?.[field]);
-      if (fields.length) wrong.push(`${id} (${fields.join(', ')})`);
-      else correct++;
-    }
+    const { type, fields } = decision(expected.get(id).changes, predictions.get(id).changes);
+    if (type === 'false') falseChanges.push(id);
+    else if (type === 'missed') missed.push(id);
+    else if (type === 'wrong') wrong.push(`${id} (${fields.join(', ')})`);
+    else correct++;
   }
   const summary = items => items.length ? `${items.length} — ${items.join(', ')}` : '0';
   return [
