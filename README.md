@@ -1,5 +1,7 @@
 # RescheduleBench
 
+[![Tests](https://github.com/AtlasOffline/reschedulebench/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/AtlasOffline/reschedulebench/actions/workflows/test.yml)
+
 **Does this update confirm a new date, time or venue?** Test a meeting extractor on 50 fictional notice pairs. The scorer reports false moves, missed moves and incorrect details separately.
 
 Node.js 24 · Offline scoring · No dependencies or API key · [MIT](LICENSE)
