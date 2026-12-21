@@ -57,7 +57,22 @@ function showCase(index) {
   notices.append(element('h3', 'Original notice'), element('p', item.before),
     element('h3', 'Update'), element('p', item.after));
   const answers = element('div', '', 'answers');
-  answers.append(schedule('Expected', item.expected), schedule('Model output', item.actual[active.key], item.expected));
+  answers.append(schedule('Expected', item.expected));
+  const paired = suite.key !== 'main' && suites.filter(s => s.key !== 'main').map(s => ({
+    suite: s, item: s.cases.find(c => c.id === item.id), row: s.rows.find(r => r.key === active.key),
+  }));
+  if (paired && paired.length === 2 && paired.every(p => p.row?.status === 'complete' && p.item)) {
+    for (const pair of paired) {
+      const answer = schedule(labels[pair.suite.key] + ' prompt', pair.item.actual[active.key], item.expected);
+      const issue = pair.row.errors.find(e => e.id === item.id);
+      const outcome = issue ? kind(issue) : 'correct';
+      answer.children[0].append(element('span', kinds[outcome], 'tag ' + outcome));
+      if (pair.suite === suite) answer.className = 'chosen';
+      answers.append(answer);
+    }
+  } else {
+    answers.append(schedule('Model output', item.actual[active.key], item.expected));
+  }
   byId('details').replaceChildren(notices, answers);
 }
 
@@ -144,7 +159,7 @@ function showSuite(index) {
     ? suite.count + ' notice pairs · Original prompt'
     : suite.count + ' virtual venue cases · ' + labels[suite.key] + ' prompt';
   byId('rule').hidden = suite.key === 'main';
-  byId('rule-label').textContent = suite.key === 'original' ? 'Omitted from this prompt' : 'Added to this prompt';
+  byId('rule-label').textContent = 'Added in the clarified prompt';
   byId('clarification').textContent = clarification;
   byId('cases').textContent = 'Cases 1–' + suite.count;
   byId('unscored').replaceChildren();

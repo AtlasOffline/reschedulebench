@@ -35,6 +35,7 @@ test('HTML is reproducible in a clean folder and never replaces an unrelated fil
     'protocol', 'evaluations', 'follow-up']) cpSync(join(root, path), join(cwd, path), { recursive: true });
   const html = join(cwd, 'local', 'report.html');
   const expected = renderHtml(comparison());
+  assert.equal(read('docs/report.html'), expected, 'Rebuild the downloadable report after changing its data or viewer');
   for (let i = 0; i < 2; i++) {
     assert.equal(run(cwd, '--html').status, 0);
     assert.equal(readFileSync(html, 'utf8'), expected);

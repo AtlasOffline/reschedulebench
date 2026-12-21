@@ -2,6 +2,8 @@
 
 Would a clearer definition of *venue* help a calendar extractor distinguish an online move from another way to watch?
 
+The design below records the original Grok study. The [five-model comparison](../evaluations/README.md) uses the same 18 cases and omits the two diagnostic repeats of case 41.
+
 ## Design fixed before collection
 
 This is a follow-up to [case 41](../evaluations/grok-4.7/README.md) in the original Grok 4.7 run. We keep that run, its prompt and its score unchanged.

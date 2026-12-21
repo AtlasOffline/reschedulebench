@@ -72,7 +72,7 @@ export async function collect(opts, { key, folder, fetcher = fetch, log = consol
   }
   if (!(Number.isFinite(state?.limit) && state.limit > 0 && state.limit <= opts.budget &&
       state.limit_reset === null && Number.isFinite(state.limit_remaining) &&
-      state.limit_remaining <= state.limit && state.limit_remaining >= reserve)) {
+      state.limit_remaining <= state.limit && state.limit_remaining >= reserve * opts.chosen.length)) {
     throw Error('Use a dedicated non-resetting key within the budget with sufficient credit');
   }
 
@@ -83,11 +83,17 @@ export async function collect(opts, { key, folder, fetcher = fetch, log = consol
     models: opts.chosen, requestsPerModel: items.length, maxTokens: 2048, stream: false,
   };
   writeFileSync(join(folder, 'plan.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' });
-  function save(event) {
-    appendFileSync(join(folder, 'attempts.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
-  }
   let spent = 0, held = 0, stopped = false, completed = 0;
   const maximum = Math.min(opts.budget, state.limit_remaining);
+  function save(event, message) {
+    try {
+      appendFileSync(join(folder, 'attempts.jsonl'), JSON.stringify(event) + '\n', { mode: 0o600 });
+      if (message) log(message);
+    } catch {
+      stopped = true;
+      throw Error('Cannot record collection progress');
+    }
+  }
   async function lane(model, cases) {
     for (const item of cases) {
       if (stopped || spent + held + reserve > maximum) {
@@ -106,8 +112,7 @@ export async function collect(opts, { key, folder, fetcher = fetch, log = consol
         reply = await send(fetcher, 'chat/completions', key, body);
       } catch {
         stopped = true;
-        save({ ...meta, status: 'transport' });
-        log(label + ' stopped transport');
+        save({ ...meta, status: 'transport' }, label + ' stopped transport');
         return false;
       }
       const latencyMs = Math.round(performance.now() - start);
@@ -124,20 +129,22 @@ export async function collect(opts, { key, folder, fetcher = fetch, log = consol
         parsed = parseReply(data, item, model);
         if (JSON.stringify(parsed).includes(key)) throw Error();
       } catch {
+        // Export requires every planned first response, even when the failed
+        // request had a known cost. Further requests cannot repair this run.
+        stopped = true;
         const status = http !== 200 ? 'http' : data?.choices?.[0]?.finish_reason === 'length'
           ? 'truncated' : 'invalid';
         const recognized = data?.model === model.id || model.returnedIds.includes(data?.model);
         const stop = data?.choices?.[0]?.finish_reason === 'stop';
-        save({ ...meta, status, http, costUsd, latencyMs, recognized, stop });
-        log(label + ' stopped ' + status + ' ' + http);
+        save({ ...meta, status, http, costUsd, latencyMs, recognized, stop },
+          label + ' stopped ' + status + ' ' + http);
         return false;
       }
       const { changes, provider, returnedModel, usage } = parsed;
-      save({ ...meta, status: 'accepted', changes, provider, returnedModel, latencyMs, ...usage });
       completed++;
-      if (completed % 10 === 0 || completed <= opts.chosen.length) {
-        log('Saved ' + completed + ' · reported USD ' + spent.toFixed(6));
-      }
+      const progress = completed % 10 === 0 || completed <= opts.chosen.length;
+      save({ ...meta, status: 'accepted', changes, provider, returnedModel, latencyMs, ...usage },
+        progress && 'Saved ' + completed + ' · reported USD ' + spent.toFixed(6));
       if (costUsd === null || spent >= maximum) stopped = true;
     }
     return true;
@@ -145,11 +152,13 @@ export async function collect(opts, { key, folder, fetcher = fetch, log = consol
 
   // Finish the main set across models before beginning the paired follow-up.
   // A model has at most one in-flight request and no shared conversation.
-  let active = opts.chosen;
   for (const cases of [items.filter(t => t.suite === 'main'), items.filter(t => t.suite !== 'main')]) {
     if (stopped || !cases.length) break;
-    const ok = await Promise.all(active.map(m => lane(m, cases)));
-    active = active.filter((_, i) => ok[i]);
+    // A local error must stop dispatch immediately, but do not return while
+    // another model still has a billable request in flight.
+    const results = await Promise.allSettled(opts.chosen.map(m => lane(m, cases)));
+    const failure = results.find(r => r.status === 'rejected');
+    if (failure) throw failure.reason;
   }
   const summary = { completed, planned: items.length * opts.chosen.length,
     reportedUsd: Number(spent.toFixed(9)), stopped, finishedAt: new Date().toISOString() };

@@ -28,10 +28,10 @@ try {
 
 With an injected key, the cross-platform command is `node evaluate.mjs --live --budget 5`. Run it once. Include the same selection flags used for planning. Revoke the key when finished.
 
-The runner verifies the [key limit](https://openrouter.ai/docs/api-reference/limits), checks remaining credit, and reserves $0.08 per in-flight request before starting more work. That reserve is a scheduling precaution. It cannot guarantee the cost of a request. The provider-side limit is essential. The CLI permits up to $5 per collection. If you start a separate collection, account for any spending on earlier runs.
+The runner verifies the [key limit](https://openrouter.ai/docs/api-reference/limits) and checks for $0.08 of available credit per concurrent request before starting. That means at least $0.32 for the default four models or $0.08 for a single model. This reserve does not predict or cap the cost of a call. Keep the provider-side limit in place. The CLI permits up to $5 per collection. Account for earlier spending before a new run.
 
 - A successful default run writes to `local/run-four/`. Single-model runs use `local/run-<key>/`. Main-only runs append `-main` to the directory name. The runner refuses existing directories. Use a clean checkout for an independent repeat.
-- Each model receives one request at a time in [fixed order](protocol.mjs). A rejected reply stops that model. Missing cost, a transport error or insufficient headroom stops new requests across models. Already dispatched calls can still incur charges. There are no client retries. Exit 1 means the collection needs review. Any subtotal on a failed run covers only charges received.
+- Each model receives one request at a time in [fixed order](protocol.mjs). A rejected response, missing cost, connection or logging failure, or insufficient credit stops new requests for every model. Already dispatched calls can still incur charges. The client never retries. Exit 1 means the collection needs review. Any subtotal on a failed run covers only charges received.
 - Only the public prompt, notice pair, schema and model settings go into the completion body. The runner keeps a local plan, attempt records and summary. It discards raw responses, reasoning text, request identifiers and headers. The logs remain private. Inspect your OpenRouter account if a request is interrupted.
 
 ## 3. Validate and replay offline

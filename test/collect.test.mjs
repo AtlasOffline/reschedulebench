@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -227,16 +227,68 @@ test('an explicit Grok run targets only the requested 50 cases and records true 
 });
 
 test('in-flight requests reserve against the actual remaining key balance', async t => {
-  const { io, calls, events } = fixture(t, { state: { ...capped, limit_remaining: 0.2 } });
+  const low = fixture(t, { state: { ...capped, limit_remaining: 0.31 } });
+  await assert.rejects(collect(live(), low.io), /sufficient credit/);
+  assert.deepEqual(low.calls.map(call => call.init.method), ['GET']);
+  assert.equal(existsSync(low.io.folder), false);
+  const { io, calls, events } = fixture(t, { state: { ...capped, limit_remaining: 0.32 } });
   const result = await collect(live(), io);
   assert.equal(result.stopped, true);
-  assert.equal(calls.length, 3);
-  assert.equal(result.completed, 2);
-  assert.equal(events().filter(e => e.status === 'started').length, 2);
+  assert.equal(calls.length, 5);
+  assert.equal(result.completed, 4);
+  assert.equal(events().filter(e => e.status === 'started').length, 4);
   const other = fixture(t, { state: { ...capped, limit_remaining: 0.08 } });
   const last = await collect(single(), other.io);
   assert.equal(last.completed, 1);
   assert.equal(last.stopped, true);
+});
+
+test('a rejected answer with known cost halts all models and records in-flight charges', async t => {
+  const opts = live();
+  const { io, calls, events, assertPrivate } = fixture(t, {
+    async complete(body) {
+      const data = answer(body.model);
+      if (body.model === opts.chosen[0].id) data.choices[0].message.content = marker;
+      else await setImmediate();
+      return response(data);
+    },
+  });
+  const result = await collect(opts, io);
+  assert.equal(result.stopped, true);
+  assert.equal(result.completed, 3);
+  assert.equal(result.reportedUsd, 0.004);
+  assert.equal(calls.length, 5);
+  assert.equal(events().filter(row => row.status === 'invalid').length, 1);
+  assert.ok(events().every(row => row.id === 'nb-01'));
+  assertPrivate();
+});
+
+test('a local save or log failure stops dispatch and waits for already-started calls', async t => {
+  for (const failure of ['save', 'log']) {
+    const opts = live();
+    let settled = 0;
+    const { io, calls, events } = fixture(t, {
+      async complete(body) {
+        await setImmediate(); // Let all four initial dispatches finish recording their starts.
+        if (body.model !== opts.chosen[0].id) await setImmediate();
+        else if (failure === 'save') {
+          // Turn the synthetic attempt file into a directory so appending
+          // fails consistently on Windows and Unix, even as root.
+          const path = join(io.folder, 'attempts.jsonl');
+          renameSync(path, path + '.bak');
+          mkdirSync(path);
+        }
+        settled++;
+        return response(answer(body.model));
+      },
+    });
+    if (failure === 'log') io.log = () => { throw Error(marker); };
+    await assert.rejects(collect(opts, io), { message: 'Cannot record collection progress' });
+    assert.equal(settled, 4);
+    assert.equal(calls.length, 5);
+    assert.equal(existsSync(join(io.folder, 'summary.json')), false);
+    if (failure === 'log') assert.equal(events().length, 8);
+  }
 });
 
 test('unknown or invalid charges stop the next request without inventing a zero-cost observation', async t => {

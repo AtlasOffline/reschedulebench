@@ -227,6 +227,9 @@ code { font: 14px var(--mono) }
 h3 { margin-bottom: 6px }
 .notices h3:not(:first-child), .answers section + section { margin-top: 17px }
 .answers { background: var(--soft); border-left: 1px solid var(--rule); font-size: 14px }
+.answers h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px }
+.answers h3 .tag { letter-spacing: normal; text-transform: none; font-size: 11px; padding: 2px 6px }
+.answers .chosen { padding-left: 11px; margin-left: -14px; border-left: 3px solid var(--teal) }
 .answers code { color: var(--muted); margin-right: 5px }
 .schedule { display: flex; gap: 3px 12px; flex-wrap: wrap; align-items: baseline; font-weight: 550 }
 .schedule > :not(:last-child) { font: 14px var(--mono) }
