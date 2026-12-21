@@ -5,12 +5,15 @@
 Create a `local` directory in the project root and save this as `local/extract.mjs`. The example always returns an empty list. To test a parser, replace `extract` with a function that reads the two notices and returns a list of zero or one schedules. Throw on failure so incomplete data cannot count as a correct abstention.
 
 ```js
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { checkPrediction } from '../scoring.mjs';
 
 async function extract({ before, after }) {
   return [];
 }
+
+const output = new URL('predictions.jsonl', import.meta.url);
+if (existsSync(output)) throw new Error('Move local/predictions.jsonl before starting another run.');
 
 const text = readFileSync(new URL('../notices.jsonl', import.meta.url), 'utf8');
 const predictions = [];
@@ -22,11 +25,10 @@ for (const line of text.trimEnd().split(/\r?\n/)) {
   predictions.push(JSON.stringify(row));
 }
 
-const output = new URL('predictions.jsonl', import.meta.url);
 writeFileSync(output, predictions.join('\n') + '\n', { flag: 'wx' });
 ```
 
-Run both commands from the project root. The starter scores 25/50. Move the previous output to a new filename before rerunning. The example refuses to overwrite it.
+Run both commands from the project root. The starter scores 25/50. If `local/predictions.jsonl` already exists, the script stops before calling the extractor. Rename the previous file before starting another run.
 
 ```sh
 node local/extract.mjs

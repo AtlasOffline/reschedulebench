@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { checkNotice, checkPrediction } from '../scoring.mjs';
 
@@ -47,4 +50,31 @@ test('protocol lets the caller assign IDs and supplies no keyed cases', () => {
   assert.deepEqual(schema.required,['changes']);
   assert.deepEqual(schema.properties.changes.items.required,['date','time','location']);
   assert.doesNotMatch(read('protocol/prompt.txt'), /nb-\d|Wick Hall|Seed Loft/);
+});
+
+test('the README starter scores 25/50 and stops before extraction on rerun', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'reschedulebench-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const local = join(cwd, 'local');
+  mkdirSync(local);
+  for (const file of ['notices.jsonl', 'scoring.mjs']) writeFileSync(join(cwd, file), read(file));
+
+  const starter = read('protocol/README.md').match(/```js\r?\n([\s\S]*?)\r?\n```/)[1];
+  const script = join(local, 'extract.mjs');
+  const output = join(local, 'predictions.jsonl');
+  writeFileSync(script, starter);
+  execFileSync(process.execPath, [script], { cwd });
+  const scorer = join(import.meta.dirname, '..', 'score.mjs');
+  const result = execFileSync(process.execPath, [scorer, '--split', output], { cwd, encoding: 'utf8' });
+  assert.match(result, /^Full set\nCorrect: 25\/50\n/);
+
+  const previous = readFileSync(output);
+  const guarded = starter.replace('return [];', "throw new Error('Unexpected extractor call');");
+  assert.notEqual(guarded, starter);
+  writeFileSync(script, guarded);
+  const rerun = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+  assert.equal(rerun.status, 1);
+  assert.doesNotMatch(rerun.stderr, /Unexpected extractor call/);
+  assert.match(rerun.stderr, /Move local\/predictions\.jsonl/);
+  assert.deepEqual(readFileSync(output), previous);
 });
