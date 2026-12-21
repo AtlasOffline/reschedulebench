@@ -17,7 +17,7 @@ In [case 41](../../notices.jsonl#L41), the meeting stays at noon. The place to a
 | [Expected](../../expected.jsonl#L41) | July 9, 2037 · 12:00 · Cedar Video Room |
 | [Grok](predictions.jsonl#L41) | `"changes": []` |
 
-The phrase **online only** makes Cedar Video Room the new meeting venue. A calendar using this prediction would still send people to a closed room.
+The [answer key](../../RATIONALE.md) treats Cedar Video Room as the replacement venue because attendance is **online only** and the physical room is closed. That rule predates the run. The [prompt](../../protocol/prompt.txt) tells the model to ignore viewing rooms and broadcast changes, but never explicitly distinguishes a virtual meeting venue from a room showing a feed. This was the only online-only move in the set. The miss could reflect that wording.
 
 Two related cases passed. In [case 11](../../notices.jsonl#L11), Grok caught a move between physical rooms at the same hour. In [case 33](../../notices.jsonl#L33), it correctly ignored an extra room showing a live feed. A useful follow-up would test matched pairs where the only difference is whether video replaces the meeting room or adds another way to watch.
 
@@ -56,6 +56,10 @@ The [synthetic flawed example](../../examples/flawed.jsonl) also scores 49/50. I
 
 Each request used the same [system prompt](../../protocol/prompt.txt) and one JSON object containing the original and revised notice. Requests were independent. The first response served as the pilot and was scored once. IDs were attached locally. The answer key, examples and other cases stayed out of the messages. See the [evaluation protocol](../../protocol/README.md).
 
-For case 41, OpenRouter reported 2,445 completion tokens, above the requested 2,048. The response ended with `stop` and contained a valid empty list. The saved data cannot explain that discrepancy. The scorer used the returned answer unchanged.
+### How we checked case 41
+
+The original saved prediction and the scored row both contain an explicit empty list. The client required OpenRouter’s [normalized finish reason](https://openrouter.ai/docs/api-reference/overview) to be `stop` and rejected empty text, malformed JSON and length-truncated replies. We verified those paths offline. The reported score uses every first response unchanged.
+
+OpenRouter reported **2,445 completion tokens** for case 41. We requested `max_tokens: 2048`. [OpenRouter’s completion count](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) can include reasoning tokens. [Grok’s native Chat Completions documentation](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions) describes a visible-output limit for `max_completion_tokens`. That distinction could explain the difference. We did not record the upstream parameter mapping, native finish reason or reasoning-token count, so the cause remains unconfirmed.
 
 This is a single run on 50 public, fictional English notice pairs. Half have a usable replacement. The score describes this set and prompt. It cannot establish reliability on a town’s notices or explain why the model missed case 41. Replaying the saved file reproduces the score. A new model call may return a different answer.
