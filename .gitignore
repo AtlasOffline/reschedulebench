@@ -4,3 +4,12 @@ node_modules/
 .DS_Store
 Thumbs.db
 /local/
+/runs/
+/results/
+*.log
+*.pem
+*.key
+*.secret
+*.local
+credentials*
+secrets*

@@ -25,11 +25,11 @@ function submit(body) {
   return run('submission.jsonl');
 }
 
-const perfect = 'Correct: 6/6\nFalse changes: 0\nMissed changes: 0\nWrong details: 0\n';
+const perfect = 'Correct: 50/50\nFalse changes: 0\nMissed changes: 0\nWrong details: 0\n';
 
-test('six synthetic inputs have no answers attached', () => {
+test('50 synthetic inputs have no answers attached', () => {
   const pairs = readFileSync(join(root, 'notices.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse);
-  assert.equal(new Set(pairs.map(row => row.id)).size, 6);
+  assert.equal(new Set(pairs.map(row => row.id)).size, 50);
   for (const pair of pairs) {
     assert.deepEqual(Object.keys(pair).sort(), ['after', 'before', 'id']);
     assert.ok(pair.before && pair.after && pair.before !== pair.after);
@@ -47,13 +47,13 @@ test('correct synthetic example and reordered records both score perfectly', () 
 test('flawed synthetic example moves a tentative meeting', () => {
   const result = run(join(root, 'examples', 'flawed.jsonl'));
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'Correct: 5/6\nFalse changes: 1 — nb-02\nMissed changes: 0\nWrong details: 0\n');
+  assert.equal(result.stdout, 'Correct: 49/50\nFalse changes: 1 — nb-02\nMissed changes: 0\nWrong details: 0\n');
 });
 
-test('explicit empty arrays make two misses and four correct abstentions', () => {
+test('explicit empty arrays make 25 misses and 25 correct abstentions', () => {
   const result = submit(encode(rows.map(({ id }) => ({ id, changes: [] }))));
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'Correct: 4/6\nFalse changes: 0\nMissed changes: 2 — nb-01, nb-03\nWrong details: 0\n');
+  assert.equal(result.stdout, 'Correct: 25/50\nFalse changes: 0\nMissed changes: 25 — nb-01, nb-03, nb-07, nb-10, nb-11, nb-13, nb-16, nb-17, nb-19, nb-21, nb-23, nb-25, nb-27, nb-28, nb-31, nb-32, nb-34, nb-36, nb-38, nb-40, nb-41, nb-44, nb-45, nb-48, nb-50\nWrong details: 0\n');
 });
 
 test('the three error counts are independent, even for several wrong fields', () => {
@@ -63,7 +63,7 @@ test('the three error counts are independent, even for several wrong fields', ()
   copy[2].changes = [{ date: '2032-02-29', time: '00:00', location: 'East Hall' }];
   const result = submit(encode(copy));
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'Correct: 3/6\nFalse changes: 1 — nb-02\nMissed changes: 1 — nb-01\nWrong details: 1 — nb-03 (date, time, location)\n');
+  assert.equal(result.stdout, 'Correct: 47/50\nFalse changes: 1 — nb-02\nMissed changes: 1 — nb-01\nWrong details: 1 — nb-03 (date, time, location)\n');
 });
 
 for (const [field, value] of Object.entries({ date: '2031-04-11', time: '19:16', location: 'Wick hall' })) {
@@ -90,11 +90,11 @@ const replaceFirst = replacement => encode([replacement, ...rows.slice(1)]);
 const change = (...changes) => replaceFirst({ id: first.id, changes });
 for (const [name, content, error] of [
   ['empty file', '', /missing id/],
-  ['omitted empty prediction', encode(rows.slice(0, -1)), /missing id nb-06/],
+  ['omitted empty prediction', encode(rows.filter(row => row.id !== 'nb-06')), /missing id nb-06/],
   ['duplicate record', encode([...rows, first]), /duplicate id/],
   ['unknown ID', replaceFirst({ id: 'other', changes: [] }), /unknown id/],
   ['missing ID', replaceFirst({ changes: [] }), /invalid id/],
-  ['broken JSON', encode(rows) + '\n{', /line 7: invalid JSON/],
+  ['broken JSON', encode(rows) + '\n{', /line 51: invalid JSON/],
   ['blank line', encode(rows) + '\n\n', /invalid JSON/],
   ['bad bytes', Buffer.from([255]), /UTF-8/],
   ['null record', replaceFirst(null), /invalid id/],
