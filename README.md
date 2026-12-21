@@ -4,7 +4,15 @@
 
 RescheduleBench tests that decision on 50 fictional pairs of meeting notices. Use it to catch regressions when you change a calendar parser, swap models or revise an extraction prompt.
 
-## Try it
+## Measured result
+
+[Grok 4.7 scored 49/50](evaluations/grok-4.7/README.md) in one run through OpenRouter on December 21, 2026. It proposed no false changes and missed one move from a physical room to an online-only meeting. The [saved predictions](evaluations/grok-4.7/predictions.jsonl) replay offline with Node.js 24.
+
+```sh
+node score.mjs --split evaluations/grok-4.7/predictions.jsonl
+```
+
+## Try the synthetic examples
 
 Use Node.js 24. No install, key or network access is needed.
 
@@ -24,7 +32,7 @@ Missed changes: 0
 Wrong details: 0
 ```
 
-All three examples are **synthetic**. They demonstrate the scorer. No model generated these results.
+These three files are **synthetic** demonstrations. The flawed example and the Grok run have the same total score. Their errors are different. One would send people to a tentative meeting. The other would leave the old room on the calendar.
 
 | Example | All 50 | Original 6 | Added 44 | What went wrong |
 | --- | ---: | ---: | ---: | --- |

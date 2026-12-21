@@ -1,0 +1,61 @@
+# Grok 4.7 · RescheduleBench
+
+**49 of 50 correct (98%)** · 21 December 2026 · One run through OpenRouter
+
+Grok returned the exact date, time and venue for 24 of 25 confirmed replacements. It correctly left all 25 other cases alone. The one miss was a library meeting that moved online.
+
+## When a video room becomes the venue
+
+In [case 41](../../notices.jsonl#L41), the meeting stays at noon. The place to attend changes.
+
+> **Before** — The Tallowbank Library Trustees meet on July 9, 2037 at noon in North Reading Room.
+>
+> **After** — The July 9 session will take place online only in Cedar Video Room at the same hour. The reading room is closed.
+
+| Source | Replacement |
+| --- | --- |
+| [Expected](../../expected.jsonl#L41) | July 9, 2037 · 12:00 · Cedar Video Room |
+| [Grok](predictions.jsonl#L41) | `"changes": []` |
+
+The phrase **online only** makes Cedar Video Room the new meeting venue. A calendar using this prediction would still send people to a closed room.
+
+Two related cases passed. In [case 11](../../notices.jsonl#L11), Grok caught a move between physical rooms at the same hour. In [case 33](../../notices.jsonl#L33), it correctly ignored an extra room showing a live feed. A useful follow-up would test matched pairs where the only difference is whether video replaces the meeting room or adds another way to watch.
+
+## Replay the score
+
+From the repository root, use Node.js 24. The [saved predictions](predictions.jsonl) contain only the local case ID and the model’s structured answer. These commands run offline.
+
+```sh
+node score.mjs --split evaluations/grok-4.7/predictions.jsonl
+node score.mjs --split examples/abstain.jsonl
+```
+
+| Cases | Method | Correct | False changes | Missed changes | Wrong details |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Full set | Grok 4.7 | 49/50 | 0 | 1 | 0 |
+| Full set | Always empty | 25/50 | 0 | 25 | 0 |
+| Original six | Grok 4.7 | 6/6 | 0 | 0 | 0 |
+| Original six | Always empty | 4/6 | 0 | 2 | 0 |
+| Expansion | Grok 4.7 | 43/44 | 0 | 1 | 0 |
+| Expansion | Always empty | 21/44 | 0 | 23 | 0 |
+
+The [synthetic flawed example](../../examples/flawed.jsonl) also scores 49/50. Its error goes in the opposite direction. It moves a tentative meeting in case 2. Grok correctly declined that move.
+
+## Run record
+
+| Setting | Value |
+| --- | --- |
+| Benchmark revision | `41fe5a6cce415a6fcd622117bee9ea100a3bd160` |
+| UTC window | 2026-12-21 19:08:04 to 19:12:01 |
+| Requested and returned model | `x-ai/grok-4.7` on all 50 responses |
+| Route | [OpenRouter](https://openrouter.ai/x-ai/grok-4.7) reported xAI for all 50 |
+| Attempts | 50 requests, 50 valid responses, 0 failures, 0 client retries |
+| Generation | Temperature 0, requested `max_tokens` 2048, streaming off |
+| Format | Strict JSON schema using the [frozen response schema](../../protocol/response-schema.json) |
+| Routing options | `require_parameters: true`, `data_collection: "deny"` |
+
+Each request used the same [system prompt](../../protocol/prompt.txt) and one JSON object containing the original and revised notice. Requests were independent. The first response served as the pilot and was scored once. IDs were attached locally. The answer key, examples and other cases stayed out of the messages. See the [evaluation protocol](../../protocol/README.md).
+
+For case 41, OpenRouter reported 2,445 completion tokens, above the requested 2,048. The response ended with `stop` and contained a valid empty list. The saved data cannot explain that discrepancy. The scorer used the returned answer unchanged.
+
+This is a single run on 50 public, fictional English notice pairs. Half have a usable replacement. The score describes this set and prompt. It cannot establish reliability on a town’s notices or explain why the model missed case 41. Replaying the saved file reproduces the score. A new model call may return a different answer.
