@@ -4,12 +4,18 @@
 
 RescheduleBench tests that decision on 50 fictional pairs of meeting notices. Use it to catch regressions when you change a calendar parser, swap models or revise an extraction prompt.
 
-## Measured result
+## Measured results
 
 [Grok 4.7 scored 49/50](evaluations/grok-4.7/README.md) in one run through OpenRouter on December 21, 2026. It proposed no false changes and missed one move from a physical room to an online-only meeting. The [saved predictions](evaluations/grok-4.7/predictions.jsonl) replay offline with Node.js 24.
 
 ```sh
 node score.mjs --split evaluations/grok-4.7/predictions.jsonl
+```
+
+**When does a video room replace the venue?** In a [separate follow-up](follow-up/grok-4.7/README.md), Grok scored **15/18** with the original prompt and **18/18** with a two-sentence clarification. Both prompts correctly ignored optional streams and overflow rooms. The three differences were meetings that moved entirely online.
+
+```sh
+node follow-up/compare.mjs follow-up/grok-4.7/original.jsonl follow-up/grok-4.7/clarified.jsonl
 ```
 
 ## Try the synthetic examples
