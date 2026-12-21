@@ -1,8 +1,43 @@
 # Evaluation protocol
 
+## Try your own extractor
+
+Create a `local` directory in the project root and save this as `local/extract.mjs`. The example always returns an empty list. To test a parser, replace `extract` with a function that reads the two notices and returns a list of zero or one schedules. Throw on failure so incomplete data cannot count as a correct abstention.
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs';
+import { checkPrediction } from '../scoring.mjs';
+
+async function extract({ before, after }) {
+  return [];
+}
+
+const text = readFileSync(new URL('../notices.jsonl', import.meta.url), 'utf8');
+const predictions = [];
+for (const line of text.trimEnd().split(/\r?\n/)) {
+  const { id, before, after } = JSON.parse(line);
+  const row = { id, changes: await extract({ before, after }) };
+  const error = checkPrediction(row);
+  if (error) throw new Error(id + ' ' + error);
+  predictions.push(JSON.stringify(row));
+}
+
+const output = new URL('predictions.jsonl', import.meta.url);
+writeFileSync(output, predictions.join('\n') + '\n', { flag: 'wx' });
+```
+
+Run both commands from the project root. The starter scores 25/50. Move the previous output to a new filename before rerunning. The example refuses to overwrite it.
+
+```sh
+node local/extract.mjs
+node score.mjs --split local/predictions.jsonl
+```
+
+## Compare model runs
+
 1. Freeze the dataset and prompt before collecting predictions. Record the revision, model ID, date, settings and provider. Keep each case independent.
 2. Send [the system prompt](prompt.txt) and a user message containing only the JSON object `{"before":"…","after":"…"}` for one case. Start a fresh conversation each time. Use [this JSON schema](response-schema.json). Never send case IDs, sample predictions, answer notes or expected answers. The scorer also checks cardinality and field formats.
-3. Attach the original ID locally. Preserve the returned schedule exactly. An error, refusal, truncated response or malformed record cannot be turned into an empty list. Disclose failures and any repeated attempts. Score a complete file with `node score.mjs local/predictions.jsonl`.
-4. Report correct cases, false changes, misses and wrong details across all 50 cases. Also report the original six and the 44 added cases separately. Compare against [the empty baseline](../examples/abstain.jsonl). The answers are public, so treat this as a diagnostic exercise rather than a blind test.
+3. Return the response’s `changes` list from `extract`. Attach the original ID locally. Preserve the schedule exactly. An error, refusal, truncated response or malformed record cannot be turned into an empty list. Disclose failures and any repeated attempts.
+4. Run the scorer with `--split` on a complete file. Report correct cases, false changes, misses and wrong details overall, for the original six and for the 44 added cases. Compare against [the empty baseline](../examples/abstain.jsonl). Anyone can read these answers, so the score is most useful for diagnosing regressions. For an independent estimate, set aside new cases before tuning the prompt.
 
 Keep credentials, headers, provider logs, billing information and raw responses private. Only share inspected, sanitized predictions and settings. Report actual model results separately from the three synthetic examples.

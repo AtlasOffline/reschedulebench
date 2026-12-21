@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkPrediction } from '../scoring.mjs';
+import { checkNotice, checkPrediction } from '../scoring.mjs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const rows = name => read(name).trimEnd().split(/\r?\n/).map(JSON.parse);
 const pairs = rows('notices.jsonl');
 const expected = rows('expected.jsonl');
+
+test('wrong input schema cannot pass as a notice or an empty prediction', () => {
+  assert.equal(checkNotice(pairs[0]), undefined);
+  assert.ok(checkNotice({ ...pairs[0], changes: [] }));
+  assert.ok(checkNotice({ ...pairs[0], before: ' ' }));
+  assert.ok(checkNotice({ ...pairs[0], after: 12 }));
+  assert.ok(checkPrediction({ id: null, changes: [] }));
+});
 
 test('balanced corpus with stable IDs and a rationale for every label', () => {
   const notes = read('RATIONALE.md');

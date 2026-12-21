@@ -50,6 +50,21 @@ test('flawed synthetic example moves a tentative meeting', () => {
   assert.equal(result.stdout, 'Correct: 49/50\nFalse changes: 1 — nb-02\nMissed changes: 0\nWrong details: 0\n');
 });
 
+test('split reports the public baseline for both groups without dropping the full score', () => {
+  const result = run('--split', join(root, 'examples', 'abstain.jsonl'));
+  assert.equal(result.status, 0, result.stderr);
+  const groups = result.stdout.split('\n\n');
+  assert.equal(groups.length, 3);
+  assert.match(groups[0], /^Full set\nCorrect: 25\/50\nFalse changes: 0\nMissed changes: 25 /);
+  assert.match(groups[1], /^Original six\nCorrect: 4\/6\nFalse changes: 0\nMissed changes: 2 — nb-01, nb-03\n/);
+  assert.match(groups[2], /^Expansion\nCorrect: 21\/44\nFalse changes: 0\nMissed changes: 23 /);
+});
+
+test('split still rejects missing predictions before scoring', () => {
+  writeFileSync(join(temp, 'short.jsonl'), encode(rows.slice(0, 6)));
+  invalid(run('--split', 'short.jsonl'), /missing id nb-07/);
+});
+
 test('explicit empty arrays make 25 misses and 25 correct abstentions', () => {
   const result = submit(encode(rows.map(({ id }) => ({ id, changes: [] }))));
   assert.equal(result.status, 0, result.stderr);
@@ -82,16 +97,27 @@ function invalid(result, error) {
 
 test('usage and unreadable predictions fail without a score', () => {
   invalid(run(), /Usage/);
+  invalid(run('--split'), /Usage/);
+  invalid(run('--other', correct), /Usage/);
   invalid(run('absent.jsonl'), /Cannot read/);
 });
 
 const first = rows[0], schedule = first.changes[0];
 const replaceFirst = replacement => encode([replacement, ...rows.slice(1)]);
 const change = (...changes) => replaceFirst({ id: first.id, changes });
+
+test('a field-like phrase inside a venue is a value, not a duplicate key', () => {
+  const result = submit(change({ ...schedule, location: 'The "location": Hall A' }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Wrong details: 1 — nb-01 \(location\)/);
+});
+
 for (const [name, content, error] of [
   ['empty file', '', /missing id/],
   ['omitted empty prediction', encode(rows.filter(row => row.id !== 'nb-06')), /missing id nb-06/],
   ['duplicate record', encode([...rows, first]), /duplicate id/],
+  ['duplicate changes field', encode(rows).replace('"changes":', '"changes":[],"changes":'), /duplicate field/],
+  ['duplicate nested field', encode(rows).replace('"time":', '"t\\u0069me":"00:00","time":'), /duplicate field/],
   ['unknown ID', replaceFirst({ id: 'other', changes: [] }), /unknown id/],
   ['missing ID', replaceFirst({ changes: [] }), /invalid id/],
   ['broken JSON', encode(rows) + '\n{', /line 51: invalid JSON/],
@@ -106,6 +132,7 @@ for (const [name, content, error] of [
   ['partial schedule', change({ time: '12:00' }), /date, time and location/],
   ['invalid date', change({ ...schedule, date: '2031-02-29' }), /calendar date/],
   ['invalid time', change({ ...schedule, time: '24:00' }), /local time/],
+  ['untrimmed location', change({ ...schedule, location: ' Wick Hall' }), /location/],
   ['blank location', change({ ...schedule, location: ' ' }), /location/],
 ]) {
   test(`rejects ${name} before scoring`, () => invalid(submit(content), error));

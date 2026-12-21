@@ -1,5 +1,18 @@
 const details = ['date', 'time', 'location'];
 
+// JSON.parse silently replaces repeated keys. In a valid notice or prediction
+// each field occurs once, even across the single nested schedule.
+export function repeatedField(line) {
+  const seen = new Set();
+  for (const [, token, colon] of line.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?/g)) {
+    if (!colon) continue;
+    const key = JSON.parse(token);
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
+}
+
 function hasFields(value, fields) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     && Object.keys(value).length === fields.length
@@ -17,6 +30,7 @@ export function checkPrediction(row) {
   if (!hasFields(row, ['id', 'changes']) || !Array.isArray(row.changes) || row.changes.length > 1) {
     return 'expected id and changes (an array of zero or one schedule)';
   }
+  if (typeof row.id !== 'string' || !row.id.trim()) return 'missing or invalid id';
   if (!row.changes.length) return;
   const schedule = row.changes[0];
   if (!hasFields(schedule, details)) return 'expected exactly date, time and location';
@@ -25,6 +39,13 @@ export function checkPrediction(row) {
   if (typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return 'expected local time (HH:mm)';
   if (typeof location !== 'string' || !location.trim() || location !== location.trim() || /[\x00-\x1f]/.test(location)) {
     return 'expected a nonempty, trimmed location';
+  }
+}
+
+export function checkNotice(row) {
+  if (!hasFields(row, ['id', 'before', 'after'])
+      || ![row.id, row.before, row.after].every(value => typeof value === 'string' && value.trim())) {
+    return 'expected exactly id, before and after as nonempty strings';
   }
 }
 
