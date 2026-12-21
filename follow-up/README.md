@@ -6,7 +6,7 @@ Would a clearer definition of *venue* help a calendar extractor distinguish an o
 
 This is a follow-up to [case 41](../evaluations/grok-4.7/README.md) in the original Grok 4.7 run. We keep that run, its prompt and its score unchanged.
 
-The [new set](virtual/notices.jsonl) consists of six fictional meetings. Each has three alternative updates, for **18 independent inputs per prompt**. Each variant starts from the same original notice within its family. It does not follow the other updates.
+The [new set](virtual/notices.jsonl) consists of six fictional meetings. Each has three alternative updates, for **18 notice pairs per prompt**. Each update starts from the same original notice within its group. We send each pair in a fresh request.
 
 | Update | Expected action | Count |
 | --- | --- | ---: |
@@ -15,6 +15,8 @@ The [new set](virtual/notices.jsonl) consists of six fictional meetings. Each ha
 | An overflow room shows the meeting | Return an empty list | 6 |
 
 The [key](virtual/expected.jsonl) and [decision notes](virtual/RATIONALE.md) are for scoring only. An extractor that always abstains gets **12/18** and misses all six replacements.
+
+[See Grok 4.7 results, tokens and offline replay](grok-4.7/README.md)
 
 ## One change to the instructions
 

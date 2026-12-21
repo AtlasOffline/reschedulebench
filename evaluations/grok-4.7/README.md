@@ -17,9 +17,9 @@ In [case 41](../../notices.jsonl#L41), the meeting stays at noon. The place to a
 | [Expected](../../expected.jsonl#L41) | July 9, 2037 · 12:00 · Cedar Video Room |
 | [Grok](predictions.jsonl#L41) | `"changes": []` |
 
-The [answer key](../../RATIONALE.md) treats Cedar Video Room as the replacement venue because attendance is **online only** and the physical room is closed. That rule predates the run. The [prompt](../../protocol/prompt.txt) tells the model to ignore viewing rooms and broadcast changes, but never explicitly distinguishes a virtual meeting venue from a room showing a feed. This was the only online-only move in the set. The miss could reflect that wording.
+The [answer key](../../expected.jsonl#L41) treats Cedar Video Room as the replacement venue because attendance is **online only** and the physical room is closed. That rule predates the run. The [prompt](../../protocol/prompt.txt) tells the model to ignore viewing rooms and broadcast changes, but never explicitly distinguishes a virtual meeting venue from a room showing a feed. This was the only online-only move in the set. The miss could reflect that wording.
 
-Two related cases passed. In [case 11](../../notices.jsonl#L11), Grok caught a move between physical rooms at the same hour. In [case 33](../../notices.jsonl#L33), it correctly ignored an extra room showing a live feed. A useful follow-up would test matched pairs where the only difference is whether video replaces the meeting room or adds another way to watch.
+Two related cases passed. In [case 11](../../notices.jsonl#L11), Grok caught a move between physical rooms at the same hour. In [case 33](../../notices.jsonl#L33), it correctly ignored an extra room showing a live feed. In a [follow-up on 18 new cases](../../follow-up/grok-4.7/README.md), we compared the original prompt with a clarification about virtual venues. Both prompts answered case 41 correctly when we repeated it separately. The first score remains 49/50.
 
 ## Replay the score
 

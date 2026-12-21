@@ -30,6 +30,7 @@ test('the measured comparison and empty baseline replay offline, including both 
     const output = execFileSync(process.execPath, ['score.mjs', '--split', file], {cwd:root, encoding:'utf8'});
     const groups = output.trimEnd().split('\n\n');
     assert.equal(groups.length, 3);
+    if (label === 'Grok 4.7') assert.ok(read('README.md').includes(groups[0]));
     for (const group of groups) {
       const [name, ...lines] = group.split('\n');
       const counts = lines.map(line => line.split(': ')[1].split(' ')[0]);
@@ -38,4 +39,19 @@ test('the measured comparison and empty baseline replay offline, including both 
       assert.ok(page.includes(row), 'Missing replay row ' + row);
     }
   }
+});
+
+test('the README quotes the actual update and clarification, and the repeat stays separate', () => {
+  const page = read('README.md');
+  const byId = (file, id) => read(file).trimEnd().split('\n').map(JSON.parse).find(row => row.id === id);
+  const id = 'nb-41';
+  assert.ok(page.includes('> ' + byId('notices.jsonl', id).after));
+  const original = read('protocol/prompt.txt').split('\n');
+  const added = read('follow-up/clarified.txt').split('\n').filter(line => !original.includes(line));
+  assert.equal(added.length, 1);
+  assert.ok(page.includes('> ' + added[0]));
+  assert.deepEqual(byId(folder + '/predictions.jsonl', id).changes, []);
+  const expected = byId('expected.jsonl', id);
+  const repeats = JSON.parse(read('follow-up/grok-4.7/diagnostic.json'));
+  assert.deepEqual(repeats, { original: expected, clarified: expected });
 });

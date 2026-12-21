@@ -1,82 +1,99 @@
 # RescheduleBench
 
-**Did the meeting actually move?** A ferry panel is considering Thursday at 6 pm. The vote is next week. A clerk can publish that update today and leave the calendar alone.
+**Should this notice change the calendar?** Test a meeting extractor on 50 fictional notice pairs. See which moves it invented, which it missed and which dates, times or venues it got wrong.
 
-RescheduleBench tests that decision on 50 fictional pairs of meeting notices. Use it to catch regressions when you change a calendar parser, swap models or revise an extraction prompt.
+Node.js 24 · Offline scoring · No dependencies or API key · [MIT](LICENSE)
 
-## Measured results
+[Replay the results](#replay-the-results) · [Try your extractor](#try-your-extractor) · [Read the evaluation protocol](protocol/README.md)
 
-[Grok 4.7 scored 49/50](evaluations/grok-4.7/README.md) in one run through OpenRouter on December 21, 2026. It proposed no false changes and missed one move from a physical room to an online-only meeting. The [saved predictions](evaluations/grok-4.7/predictions.jsonl) replay offline with Node.js 24.
+## The meeting that moved without changing time
+
+The ferry panel in [case 2](notices.jsonl#L2) was considering a new date. Members would vote the following week. Grok 4.7 returned `{"changes":[]}` and correctly left the meeting alone.
+
+In [case 41](notices.jsonl#L41), the Tallowbank Library Trustees were due to meet at noon in North Reading Room. Then came this update.
+
+> The July 9 session will take place online only in Cedar Video Room at the same hour. The reading room is closed.
+
+Grok returned the same empty list. This time, the calendar would have sent people to a closed room. The date and time stayed put, but the venue changed. It was the **only miss in the [original 49/50 run](evaluations/grok-4.7/README.md)**.
+
+### Was it a scoring error?
+
+The [answer key](expected.jsonl#L41) already named Cedar Video Room before the run. The [saved prediction](evaluations/grok-4.7/predictions.jsonl#L41) contained an explicit empty list. Offline checks confirmed that the client rejected malformed or truncated replies and the scorer accepted the correct replacement.
+
+One detail remains unresolved. OpenRouter reported 2,445 completion tokens against a request for 2,048. The first run did not retain a reasoning-token breakdown. We [documented the discrepancy](evaluations/grok-4.7/README.md#how-we-checked-case-41) and kept the original score.
+
+### What happens if we clarify “venue”?
+
+The [original prompt](protocol/prompt.txt) told the extractor to ignore viewing rooms and broadcast changes. What if a video room is now the only place to attend? We added two sentences to the [second prompt](follow-up/clarified.txt).
+
+> A named virtual room counts as the venue when it replaces the original place to attend. Ignore a broadcast, livestream or overflow room that only adds a viewing option.
+
+We wrote three possible updates for each of six new meetings and scored both prompts on the same 18 pairs. Grok 4.7 answered each once per prompt through OpenRouter.
+
+| Correct decisions on the new cases | Original prompt | Clarified prompt |
+| --- | ---: | ---: |
+| Meeting moves entirely online | 3/6 | 6/6 |
+| Optional livestream added | 6/6 | 6/6 |
+| Overflow viewing room added | 6/6 | 6/6 |
+| **Total** | **15/18** | **18/18** |
+
+With the clarification, Grok caught three more moves and made no false changes. **Both prompts got case 41 right on a separate repeat.** We kept those two responses out of the scores because that case inspired the clarification. Six groups of related examples cannot tell us why the first run missed the library meeting or how often this would happen in practice.
+
+[See the paired results and token breakdown](follow-up/grok-4.7/README.md) · [Inspect the study design](follow-up/README.md)
+
+## Replay the results
+
+From the repository root, run these commands with Node.js 24. They score saved predictions locally. They make no model calls.
 
 ```sh
 node score.mjs --split evaluations/grok-4.7/predictions.jsonl
-```
-
-**When does a video room replace the venue?** In a [separate follow-up](follow-up/grok-4.7/README.md), Grok scored **15/18** with the original prompt and **18/18** with a two-sentence clarification. Both prompts correctly ignored optional streams and overflow rooms. The three differences were meetings that moved entirely online.
-
-```sh
 node follow-up/compare.mjs follow-up/grok-4.7/original.jsonl follow-up/grok-4.7/clarified.jsonl
-```
-
-## Try the synthetic examples
-
-Use Node.js 24. No install, key or network access is needed.
-
-```sh
-node score.mjs examples/flawed.jsonl
-node score.mjs examples/predictions.jsonl
-node score.mjs --split examples/abstain.jsonl
 node --test
 ```
 
-The first command treats the proposed ferry meeting as final and produces this report.
+The first command starts with the full result, then separates the original six examples from the 44 additions.
 
 ```text
+Full set
 Correct: 49/50
-False changes: 1 — nb-02
-Missed changes: 0
+False changes: 0
+Missed changes: 1 — nb-41
 Wrong details: 0
 ```
 
-These three files are **synthetic** demonstrations. The flawed example and the Grok run have the same total score. Their errors are different. One would send people to a tentative meeting. The other would leave the old room on the calendar.
+## Try your extractor
 
-| Example | All 50 | Original 6 | Added 44 | What went wrong |
-| --- | ---: | ---: | ---: | --- |
-| [Flawed](examples/flawed.jsonl) | 49/50 | 5/6 | 44/44 | One false change |
-| [Answer key replay](examples/predictions.jsonl) | 50/50 | 6/6 | 44/44 | None |
-| [Always return an empty list](examples/abstain.jsonl) | 25/50 | 4/6 | 21/44 | All 25 replacements missed |
-
-## Task
-
-Use [notices.jsonl](notices.jsonl) as input. Give the extractor only the `before` and `after` text for one meeting at a time. Propose one complete replacement schedule only if the update confirms a change to its date, start time or venue. Carry forward clearly unchanged details. A withdrawn option can coexist with a different confirmed change.
-
-Use `"changes": []` for proposals, unresolved conditions, cancellations without a replacement, unrelated opening hours or an ambiguous date. The empty list means “no usable replacement.” A cancellation can still require a separate calendar action, which this task does not score.
-
-Write one UTF-8 JSON object per line for every ID, in any order. For example, these are two records from the synthetic correct file.
+1. Read [notices.jsonl](notices.jsonl). Give the extractor just `before` and `after` for one meeting at a time. The [starter script](protocol/README.md) shows how to attach IDs locally.
+2. Propose one complete replacement when the update confirms a different date, local start time or venue. Carry forward unchanged details. Use an empty list for proposals, withdrawn options, unresolved conditions, ambiguous dates, unrelated hours or cancellations without a replacement. A cancellation may still need a separate calendar action.
+3. Save one UTF-8 JSON object per line in `local/predictions.jsonl`. Git ignores `local/`. The first two answers in the [synthetic correct example](examples/predictions.jsonl) look like this.
 
 ```jsonl
 {"id":"nb-01","changes":[{"date":"2031-04-10","time":"19:15","location":"Wick Hall"}]}
 {"id":"nb-02","changes":[]}
 ```
 
-Use a real `YYYY-MM-DD` date, 24-hour local `HH:mm` and the exact, case-sensitive venue name without surrounding whitespace. Keep the fields exactly as shown. Missing, duplicate, unknown or malformed records, including blank lines or repeated fields, fail with exit 1 before any score. Valid runs exit 0 even if some answers are wrong.
-
-The scorer joins by ID against [expected.jsonl](expected.jsonl). An extra schedule is a false change. An empty list where a replacement was required is a miss. A proposed replacement with incorrect details counts once and lists the mismatched fields. See the [answer notes](RATIONALE.md) for each decision.
-
-## Score your own extractor
-
-Follow the [starter example and evaluation protocol](protocol/README.md). Save predictions under `local/`, which Git ignores. Run this from the project root to see the overall score and both groups.
-
 ```sh
 node score.mjs --split local/predictions.jsonl
 ```
 
-IDs `nb-01` through `nb-06` are the original examples. The 44 additions include a move across midnight, an activated backup venue and a one-week delay spanning leap day. The answer key is public. The 25/25 balance makes failures easy to compare, but it cannot tell you how often those situations occur in real notices.
+Use a real `YYYY-MM-DD` date, 24-hour `HH:mm` time and the exact, case-sensitive venue name. The scorer matches all 50 IDs in any order. Missing, duplicate, unknown or malformed records fail with exit 1 before scoring. Valid input exits 0 even when predictions are wrong.
+
+An extra schedule counts as a false change. A missing replacement counts as a miss. A wrong schedule counts once and lists the fields that differ. The [decision notes](RATIONALE.md) explain each label.
+
+## Two ways to get 49/50
+
+Run `node score.mjs examples/flawed.jsonl`. This **synthetic** example moves the ferry meeting before the vote. It earns the same total as the original Grok run, with the opposite error.
+
+| Synthetic file | Score | What it checks |
+| --- | ---: | --- |
+| [Correct](examples/predictions.jsonl) | 50/50 | Exact answer replay |
+| [Flawed](examples/flawed.jsonl) | 49/50 | One false move in case 2 |
+| [Always empty](examples/abstain.jsonl) | 25/50 | All 25 replacements missed |
+
+These are public, fictional English cases. The balanced 50-case set helps compare errors across versions. Use fresh, unseen examples to estimate performance on real notices.
 
 ## Contributing
 
-Have a case that trips up an extractor? Share a fictional before/after pair, the expected schedule or empty list, and the wording that decides it. Run `node --test` before submitting changes.
-
-## License
+Share a fictional before/after pair, the expected replacement or empty list, and the wording that decides it. Keep personal information and private documents out of issues and test files. Run `node --test` before submitting changes.
 
 [MIT](LICENSE) covers the code, tests and synthetic examples.

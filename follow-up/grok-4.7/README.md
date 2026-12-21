@@ -2,7 +2,7 @@
 
 **15/18 with the original prompt · 18/18 with the clarification**
 
-The clarification gave Grok one extra rule about the role of a room. It caught three additional moves to online-only venues. Both prompts left all 12 meetings with optional viewing arrangements unchanged.
+The clarification gave Grok one extra rule about the role of a room. It caught three additional moves to online-only venues. Both prompts correctly left the calendar unchanged for all 12 updates that added viewing options.
 
 > A named virtual room counts as the venue when it replaces the original place to attend. Ignore a broadcast, livestream or overflow room that only adds a viewing option.
 
