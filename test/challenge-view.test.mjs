@@ -56,7 +56,7 @@ test('challenge HTML is standalone and removes unknown fields and HTML boundarie
   assert.equal(data.models[1].guided.results[0].changes[0].location, literal);
 });
 
-test('case strips align by ID even if input is reordered, and reject missing or duplicate evidence', () => {
+test('matrix rows align by ID even if input is reordered, and reject missing or duplicate evidence', () => {
   const input = fixture();
   const list = input.models[1].original.results;
   list.reverse();
@@ -74,11 +74,12 @@ function open(input = fixture(), protocol = 'file:', hash = '') {
   const html = render(input);
   function element(tag) {
     return {
-      tag, children: [], value: '', textContent: '',
+      tag, children: [], matches() { return false; }, value: '', textContent: '', style: { setProperty(k, v) { this[k] = v; } },
       append(...nodes) { this.children.push(...nodes); },
       prepend(...nodes) { this.children.unshift(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
       setAttribute(key, value) { this[key] = value; },
+      removeAttribute(key) { delete this[key]; },
       showModal() { this.open = true; },
       focus() { this.focused = true; },
       scrollIntoView() { this.scrolled = true; },
@@ -86,12 +87,17 @@ function open(input = fixture(), protocol = 'file:', hash = '') {
   }
   const ui = Object.fromEntries([...html.matchAll(/<(\w+)[^>]*? id="([^"]+)"/g)].map(([, tag, id]) => [id, element(tag)]));
   ui.data = { textContent: embedded(html) };
-  const document = { createElement: element, getElementById: id => ui[id] };
-  const window = { matchMedia: () => ({ matches: false }) };
-  const history = { replaceState(a, b, url) { ui.hash = url; } };
+  ui.html = element('html');
+  for (const [id, button] of Object.entries(ui)) if (id.startsWith('sort-')) button.parentElement = element('th');
+  const document = { createElement: element, createElementNS: (_, tag) => element(tag),
+    documentElement: ui.html, getElementById: id => ui[id] };
+  const window = { scrollTo() {} }; // No localStorage in the offline fixture.
+  const save = (a, b, url) => { ui.hash = location.hash = url; };
+  const history = { replaceState: save, pushState: save };
   const location = { protocol, pathname: '/report.html', hash };
   runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],
     { document, URLSearchParams, window, history, location }, { timeout: 1000 });
+  ui.follow = hash => { location.hash = hash; window.onhashchange(); };
   return ui;
 }
 
@@ -132,24 +138,27 @@ test('paired accuracy stays fixed while details switch prompts and invalid respo
   assert.equal(ui.model.value, 'grok');
   assert.equal(ui.download.hidden, true);
   assert.match(ui.archive.title, /same folder/);
-  const row = () => ui.rows.children[1].children;
-  assert.match(text(row()[1]), /40% 2\/5/);
-  assert.match(text(row()[2]), /60% 3\/5/);
+  const row = () => ui.rows.children.find(row => row['data-model'] === 'grok').children;
+  assert.match(text(ui['chart-rows']), /2 → 3/);
+  assert.match(text(row()[1]), /60%/);
+  assert.match(text(row()[2]), /3 \/ 5/);
   assert.equal(text(row()[3]), '+1');
-  assert.match(text(row()[9]), /35 ms/);
-  assert.match(text(row()[10]), /\$0\.04000/);
+  assert.equal(row()[4].title, '35 ms');
+  assert.match(text(row()[5]), /\$0\.04000/);
   assert.match(text(ui.details), /Missed change/);
   ui.original.onclick();
   assert.equal(ui.original['aria-pressed'], 'true');
-  assert.match(text(row()[1]), /40% 2\/5/);
-  assert.match(text(row()[9]), /45.5 ms/);
-  assert.match(text(row()[10]), /\$0\.12500/);
+  assert.match(text(ui['chart-rows']), /2 → 3/);
+  assert.equal(row()[4].title, '45.5 ms');
+  assert.match(text(row()[1]), /40%/);
+  assert.match(text(row()[5]), /\$0\.12500/);
   assert.match(text(ui.rows.children[0]), /—/);
   pick(ui.filter, 'invalid');
   assert.equal(ui.pick.children.length, 1);
   assert.match(text(ui.details), /Truncated response/);
   assert.doesNotMatch(text(ui.details), /No replacement/);
   assert.equal(ui.next.disabled, true);
+  ui['tab-analysis'].onclick();
   ui.prompts.onclick();
   assert.equal(ui['prompt-dialog'].open, true);
   assert.equal(ui.revised.children[2].tag, 'mark');
@@ -181,7 +190,8 @@ test('topic and outcome filters, wraparound, field differences and same-case mod
   assert.equal(ui.pick.value, '2');
   assert.match(text(ui.details), /Reason 2/);
   assert.doesNotMatch(text(ui.details), /Incorrect time/);
-  ui.rows.children[1].onclick({ target: { indexInStrip: 4 } });
+  ui['tab-matrix'].onclick();
+  ui['matrix-rows'].children[1].children[1].children[0].children[4].onclick();
   assert.equal(ui.topic.value, '');
   assert.equal(ui.pick.value, '4');
   assert.equal(ui.model.value, 'grok');
@@ -191,7 +201,8 @@ test('hosted report downloads itself and a link restores prompt, case and model'
   const ui = open(fixture(), 'https:', '#model=other&case=hard-04&prompt=original');
   assert.equal(ui.download.hidden, false);
   assert.equal(ui.download.href, '/report.html');
-  assert.equal(ui.review.scrolled, true);
+  assert.equal(ui.review.hidden, false);
+  assert.equal(ui.overview.hidden, true);
   assert.equal(ui.model.value, 'other');
   assert.equal(ui.pick.value, '3');
   assert.equal(ui.original['aria-pressed'], 'true');
@@ -212,4 +223,89 @@ test('the uncollected report exposes only cases and the answer key', () => {
   assert.match(text(ui.details), /No replacement/);
   pick(ui.topic, 'Two');
   assert.equal(ui.pick.children.length, 2);
+});
+
+test('scoreboard sorts ties by name and unavailable metrics last in either direction', () => {
+  const ui = open();
+  const order = () => ui.rows.children.map(el => el['data-model']);
+  assert.deepEqual(order(), ['other', 'grok']);
+  assert.equal(ui['sort-correct'].parentElement['aria-sort'], 'descending');
+  ui['sort-correct'].onclick();
+  assert.deepEqual(order(), ['grok', 'other']);
+  assert.equal(ui['sort-correct'].parentElement['aria-sort'], 'ascending');
+  for (const key of ['costUsd', 'medianLatencyMs']) {
+    ui['sort-' + key].onclick();
+    assert.deepEqual(order(), ['grok', 'other']);
+    ui['sort-' + key].onclick();
+    assert.deepEqual(order(), ['grok', 'other']);
+  }
+  const data = fixture();
+  data.models[0].guided = data.models[1].guided;
+  assert.equal(open(data).rows.children[0]['data-model'], 'grok');
+});
+
+test('prompt analysis derives gains, ties and losses from the supplied run', () => {
+  const data = fixture();
+  const first = data.models[1];
+  data.models.push({ key: 'third', name: 'Third', id: 'test/third',
+    original: first.guided, guided: first.original });
+  const ui = open(data);
+  ui['tab-analysis'].onclick();
+  assert.equal(ui.analysis.hidden, false);
+  assert.equal(ui.toggle.hidden, true);
+  assert.match(text(ui.tally), /1 Improved.*1 Tied.*1 Declined/);
+  assert.match(text(ui['chart-rows']), /First.*\+1.*2 → 3.*Second.*0.*5 → 5.*Third.*-1.*3 → 2/);
+  ui['chart-rows'].children[2].onclick();
+  assert.equal(ui.model.value, 'third');
+  assert.equal(ui.review.hidden, false);
+  ui.back.onclick();
+  assert.equal(ui.analysis.hidden, false);
+  assert.equal(ui['chart-rows'].children[2].focused, true);
+});
+
+test('matrix labels, traversal, explicit error totals and return focus follow prompt and case', () => {
+  const ui = open();
+  ui['tab-matrix'].onclick();
+  const buttons = () => ui['matrix-rows'].children[1].children[1].children[0].children;
+  const second = buttons()[1];
+  assert.match(second['aria-label'], /hard-02 · False change/);
+  assert.equal(second.tabIndex, -1);
+  second.onfocus();
+  assert.equal(second.tabIndex, 0);
+  assert.equal(buttons()[0].tabIndex, -1);
+  let prevented = false;
+  second.onkeydown({ key: 'End', preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(buttons()[4].focused, true);
+  second.onclick();
+  assert.equal(ui.pick.value, '1');
+  ui.back.onclick();
+  assert.equal(ui.matrix.hidden, false);
+  assert.equal(second.focused, true);
+  ui.breakdown.hidden = true;
+  ui.errors.onclick();
+  assert.equal(ui.errors['aria-expanded'], 'true');
+  const errors = () => ui['error-rows'].children[1].children.slice(1).map(c => c.textContent);
+  assert.deepEqual(errors(), ['1', '0', '1', '0']);
+  ui.original.onclick();
+  assert.deepEqual(errors(), ['0', '1', '1', '1']);
+  assert.match(buttons()[4]['aria-label'], /Invalid/);
+});
+
+test('theme works without storage and links can restore another view or paired answer', () => {
+  const ui = open();
+  assert.equal(ui.html['data-theme'], 'light');
+  ui.theme.onclick();
+  assert.equal(ui.html['data-theme'], 'dark');
+  assert.equal(ui.theme['aria-pressed'], 'true');
+  ui.follow('#view=matrix&prompt=original');
+  assert.equal(ui.matrix.hidden, false);
+  assert.equal(ui.original['aria-pressed'], 'true');
+  ui.follow('#model=grok&case=hard-03&prompt=guided');
+  assert.equal(ui.review.hidden, false);
+  assert.equal(ui.pick.value, '2');
+  assert.match(text(ui.details), /Incorrect time/);
+  assert.equal(ui.html['data-theme'], 'dark');
+  ui.theme.onclick();
+  assert.equal(ui.html['data-theme'], 'light');
 });

@@ -10,9 +10,16 @@
 
 A panel writes dates day first. Visitor passes use month first. Both say **08/09/2037**. Which date belongs on the public calendar?
 
-Open `docs/report.html` from this checkout in a browser and select **Grok 4.7 → hard-18**. Original returned no change. Guided picked September 8 from the signed panel form and kept the 09:15 start at Oyster House. Expand **Compare all 10 models** to see how the other extractors handled the same evidence.
+Open [docs/report.html](docs/report.html) locally and select **Grok 4.7** to inspect `hard-18`. Original returned no change. Guided picked September 8 from the signed panel form and kept the 09:15 start at Oyster House. Expand **Compare all 10 models** to see how the other extractors handled the same evidence.
 
-[![Side-by-side decisions on the two date conventions](docs/challenge.png)](docs/report.html)
+<a href="docs/report.html">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/challenge-dark.png">
+    <img src="docs/challenge.png" alt="Case explorer showing Grok’s missed move with Original and the September 8 replacement with Guided">
+  </picture>
+</a>
+
+Sort **Overview** by accuracy, latency or cost. **Prompt analysis** compares gains and losses. In **Case matrix**, select a cell to see both answers or use the arrow keys to move between cases. The moon button switches themes. Everything runs offline.
 
 ## Ten models, two prompts, 48 new pairs
 

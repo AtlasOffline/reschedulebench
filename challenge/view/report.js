@@ -5,12 +5,14 @@ const { cases, prompts, models } = JSON.parse(get('data').textContent);
 const labels = { original: 'Original', guided: 'Guided' };
 const verdict = { correct: 'Correct', false: 'False change', missed: 'Missed change', wrong: 'Wrong details', invalid: 'Invalid' };
 const online = ['https:', 'http:'].includes(location.protocol);
-const deepLink = new URLSearchParams(location.hash.slice(1));
-let active = models.find(m => m.key === deepLink.get('model')) ?? models.find(m => m.key === 'grok') ?? models[0];
-let promptKey = deepLink.get('prompt') === 'original' ? 'original' : 'guided';
-let selected = cases.findIndex(c => c.id === deepLink.get('case'));
-const requestedCase = selected >= 0;
+
+let active;
+let promptKey;
+let selected;
 let visible = [];
+const total = cases.length;
+const defaultModel = models.find(m => m.key === 'grok') ?? models[0];
+const example = cases.findIndex(c => c.id === 'hard-18');
 const all = cases.map((_, index) => index);
 const correct = result => result.type === 'correct';
 const filters = {
@@ -26,7 +28,7 @@ const filters = {
   invalid: ['Invalid replies', (a, b) => a.type === 'invalid' || b.type === 'invalid'],
 };
 const matches = (key, i) => filters[key][1](active?.original.results[i], active?.guided.results[i]);
-const time = n => Number.isFinite(n) ? n + ' ms' : '—';
+const time = n => !Number.isFinite(n) ? '—' : n >= 1000 ? (n / 1000) + ' s' : n + ' ms';
 const cost = (n, places) => Number.isFinite(n) ? '$' + n.toFixed(places) : '—';
 
 function node(tag, text = '', style = '') {
@@ -42,76 +44,12 @@ function option(value, label) {
   return el;
 }
 
-function accuracy(key, row) {
-  const cell = node('td', '', 'score' + (key === promptKey ? ' active' : ''));
-  const percent = Number((100 * row.correct / cases.length).toFixed(1)) + '%';
-  cell.append(node('span', labels[key], 'mobile'), node('strong', percent),
-    node('small', row.correct + '/' + cases.length));
-  return cell;
-}
-
-function rowFor(model) {
-  const focused = model === active;
-  const tr = node('tr', '', focused ? 'selected' : '');
-  const heading = node('th');
-  heading.scope = 'row';
-  const choose = node('button', model.name);
-  choose.type = 'button';
-  choose.title = model.id;
-  choose.setAttribute('aria-controls', 'review');
-  choose.setAttribute('aria-pressed', String(focused));
-  heading.append(choose);
-  const delta = model.guided.correct - model.original.correct;
-  const deltaCell = node('td', '', 'delta');
-  deltaCell.append(node('strong', (delta > 0 ? '+' : '') + delta, delta > 0 ? 'up' : delta < 0 ? 'down' : ''));
-  const summary = model[promptKey];
-  const marks = node('td');
-  const strip = node('div', '', 'strip');
-  strip.setAttribute('role', 'img');
-  const errors = [];
-  for (const [i, result] of summary.results.entries()) {
-    const mark = node('i', '', result.type + (focused && selected === i ? ' current' : ''));
-    mark.title = cases[i].id + ' · ' + verdict[result.type];
-    if (!correct(result)) errors.push(mark.title);
-    mark.indexInStrip = i;
-    strip.append(mark);
-  }
-  strip.setAttribute('aria-label', errors.join(', ') || 'All correct');
-  marks.append(strip);
-  tr.append(heading, accuracy('original', model.original), accuracy('guided', model.guided), deltaCell, marks);
-  function metric(title, value, style = '') {
-    const cell = node('td', '', style);
-    cell.append(node('span', title, 'mobile'), String(value));
-    tr.append(cell);
-  }
-  for (const [field, title, tone] of [['falseChanges', 'False', 'false'], ['missedChanges', 'Missed', 'missed'],
-    ['wrongDetails', 'Wrong', 'wrong'], ['invalid', 'Invalid', 'invalid']]) {
-    metric(title, summary[field], summary[field] ? 'error ' + tone : '');
-  }
-  metric('Median', time(summary.medianLatencyMs));
-  metric('Cost', cost(summary.costUsd, 5));
-  tr.onclick = event => {
-    active = model;
-    if (Number.isInteger(event.target.indexInStrip)) {
-      selected = event.target.indexInStrip;
-      get('topic').value = '';
-    }
-    // Switching models keeps the case in view even if its outcome changes.
-    refresh('all');
-    if (event.detail === 0) get('model').focus();
-    const narrow = window.matchMedia('(max-width: 960px)').matches;
-    get('review').scrollIntoView({ block: narrow ? 'start' : 'nearest' });
-  };
-  return tr;
-}
-
 function answer(title, changes, expected, result, showUsage = false) {
   const box = node('section');
   const heading = node('h3', title);
   box.append(heading);
   if (result) {
     heading.append(node('span', verdict[result.type], 'tag ' + result.type));
-    heading.append(node('small', time(result.latencyMs) + ' · ' + cost(result.costUsd, 7)));
   }
   if (changes === null) {
     box.append(node('span', { truncated: 'Truncated response', refusal: 'Refusal' }[result.status] ??
@@ -129,6 +67,7 @@ function answer(title, changes, expected, result, showUsage = false) {
     }
     box.append(schedule);
   }
+  if (result) box.append(node('small', time(result.latencyMs) + ' · ' + cost(result.costUsd, 7)));
   if (showUsage && result && Number.isFinite(result.completionTokens)) {
     const above = result.completionTokens > 2048;
     const usage = node('details', '', above ? 'usage above' : 'usage');
@@ -142,29 +81,44 @@ function answer(title, changes, expected, result, showUsage = false) {
   return box;
 }
 
+function describeCase() {
+  const item = cases[selected];
+  get('summary').textContent = [active?.name, item.id, item.category].filter(Boolean).join(' · ');
+}
+
 function showCase(index) {
   selected = index;
-  get('rows').replaceChildren(...models.map(rowFor));
   get('pick').value = String(index);
   get('count').textContent = (visible.indexOf(index) + 1) + ' of ' + visible.length;
   const item = cases[index];
   const notices = node('div', '', 'notices');
-  const top = node('h3', 'Original notice');
-  top.append(node('span', item.category, 'topic'));
-  notices.append(top, node('p', item.before), node('h3', 'Update'), node('p', item.after),
-    node('h3', 'Why this decision?', 'rationale'), node('p', item.reason));
+  const text = (title, value, highlight) => {
+    const part = node('section');
+    const heading = node('h3', title);
+    const body = node('p');
+    const pos = item.id === 'hard-18' ? value.indexOf(highlight) : -1;
+    if (pos < 0) body.textContent = value;
+    else body.append(value.slice(0, pos), node('mark', highlight, 'clue'), value.slice(pos + highlight.length));
+    part.append(heading, body);
+    return part;
+  };
+  notices.append(text('Original notice', item.before, 'day/month/year'),
+    text('Update', item.after, '08/09/2037'));
+  const expected = answer('Expected', item.expected);
+  expected.className = 'expected';
+  expected.append(node('p', item.reason));
   const answers = node('div', '', 'answers');
-  answers.append(answer('Expected', item.expected));
   const announcement = [item.id, item.category];
+  if (page === 'review') describeCase();
   if (active) {
     announcement.push(active.name);
     for (const [key, label] of Object.entries(labels)) {
       const result = active[key].results[index];
-      answers.append(answer(label, result.changes, item.expected, result, true));
+      answers.append(answer(label + ' prompt', result.changes, item.expected, result, true));
       announcement.push(label + ' ' + verdict[result.type]);
     }
   }
-  get('details').replaceChildren(notices, answers);
+  get('details').replaceChildren(notices, expected, answers);
   get('across').hidden = models.length < 2;
   if (models.length > 1) {
     const totals = { original: 0, guided: 0 };
@@ -183,17 +137,10 @@ function showCase(index) {
       + ' → Guided ' + totals.guided + '/' + models.length;
   }
   get('announce').textContent = announcement.join('. ');
-  // A fragment identifies the evidence alone, without a server or local storage.
-  if (online && active && interactive) {
-    const link = new URLSearchParams({ model: active.key, case: item.id, prompt: promptKey });
-    try { history.replaceState(null, '', '#' + link); }
-    catch { /* Embedded previews may block history updates. */ }
-  }
+  if (page === 'review') saveLink();
 }
 
 function refresh(filter = get('filter').value || 'all') {
-  for (const key of Object.keys(labels)) get(key).setAttribute('aria-pressed', String(key === promptKey));
-  get('strip-title').textContent = labels[promptKey] + ' · ' + cases.length + ' cases';
   const topic = get('topic').value;
   const pool = all.filter(i => !topic || cases[i].category === topic);
   const groups = {};
@@ -227,11 +174,8 @@ function refresh(filter = get('filter').value || 'all') {
 get('download').hidden = !online;
 if (online) get('download').href = location.pathname;
 else get('archive').title = 'Requires v1.1.html in the same folder for offline access';
-get('summary').textContent = cases.length + ' fictional notice pairs · Two prompts' +
-  (models.length ? ' · ' + models.length + (models.length === 1 ? ' model' : ' models') : '') +
-  ' · Exact date, time and venue';
 get('waiting').hidden = !!models.length;
-for (const id of ['scores', 'toggle', 'hint', 'legend', 'model', 'filter', 'balance', 'topic-score']) {
+for (const id of ['scores', 'hint', 'legend', 'tab-overview', 'tab-matrix', 'tab-analysis', 'model', 'filter', 'balance', 'topic-score']) {
   get(id).hidden = !models.length;
 }
 for (const model of models) {
@@ -247,18 +191,9 @@ for (const line of prompts.guided.split(/\r?\n/)) {
 }
 get('method').onclick = () => get('guide').showModal();
 get('prompts').onclick = () => get('prompt-dialog').showModal();
-for (const key of Object.keys(labels)) get(key).onclick = () => { promptKey = key; refresh(); };
 get('model').onchange = () => { active = models.find(m => m.key === get('model').value); refresh('all'); };
 get('topic').onchange = () => refresh('all');
 get('filter').onchange = () => refresh();
 get('pick').onchange = () => showCase(Number(get('pick').value));
 get('prev').onclick = () => showCase(visible[(visible.indexOf(selected) + visible.length - 1) % visible.length]);
 get('next').onclick = () => showCase(visible[(visible.indexOf(selected) + 1) % visible.length]);
-if (active && selected < 0) {
-  selected = all.find(i => matches('fixed', i) || matches('regressed', i))
-    ?? all.find(i => matches('failed', i)) ?? 0;
-}
-let interactive = false;
-refresh('all');
-interactive = true;
-if (requestedCase) get('review').scrollIntoView({ block: 'start' });
