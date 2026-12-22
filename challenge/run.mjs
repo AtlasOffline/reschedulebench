@@ -8,7 +8,9 @@ try {
   if (opts.live) {
     const local = join(import.meta.dirname, '..', 'local');
     mkdirSync(local, { recursive: true });
-    const folder = join(local, 'challenge-' + (opts.selected.length === 1 ? opts.selected[0].key : 'run'));
+    const suffix = opts.selected.length === 1 ? opts.selected[0].key :
+      opts.selected.length === 3 ? 'extension' : opts.selected.length === 7 ? 'initial' : 'run';
+    const folder = join(local, 'challenge-' + suffix);
     const key = process.env.OPENROUTER_API_KEY;
     delete process.env.OPENROUTER_API_KEY;
     const result = await collect(opts, { folder, key });
@@ -21,7 +23,8 @@ try {
   // Do not print environment values, filenames, remote errors or user-supplied arguments.
   const safe = ['Missing or invalid key', 'Cannot check OpenRouter key', 'Challenge input changed',
     'Requires a dedicated key capped within budget with no reset and sufficient credit',
-    'Unknown model key', 'Unknown option', 'Repeated option', 'Provide a positive budget up to $4',
+    'Unknown model key', 'Unknown option', 'Repeated option', 'Use one selector', 'Unknown group',
+    'Provide a positive budget up to $4',
     'Use --live and --budget together'];
   console.error(safe.includes(e.message) ? e.message : e.code === 'EEXIST'
     ? 'Run directory already exists. Refusing to overwrite it.' : 'Run interrupted. Check inputs and local progress.');

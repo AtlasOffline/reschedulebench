@@ -34,7 +34,7 @@ function harness(t, { reply = mock, state = limits, code = 200 } = {}) {
     calls.push(body);
     return { status: code, json: async () => reply(body) };
   };
-  return { run: (cfg = config) => collect(cfg, { folder, key, fetcher, log: s => logs.push(s) }),
+  return { run: (cfg = config, extra = {}) => collect(cfg, { ...extra, folder, key, fetcher, log: s => logs.push(s) }),
     folder, calls, logs };
 }
 
@@ -45,7 +45,7 @@ test('v1.2 is offline by default and requires explicit, bounded live options', (
   }
   const plan = options([]);
   assert.equal(plan.live, false);
-  assert.match(estimate(plan), /672 calls/);
+  assert.match(estimate(plan), /960 calls/);
   assert.match(estimate(options(['--model','grok'])), /96 calls/);
   const child = spawnSync(process.execPath, ['challenge/run.mjs'], {
     cwd: join(import.meta.dirname, '..'), encoding: 'utf8', env: { OPENROUTER_API_KEY: key },
@@ -55,7 +55,7 @@ test('v1.2 is offline by default and requires explicit, bounded live options', (
   assert.ok(!child.stdout.includes(key));
 });
 
-test('all seven models get the same counterbalanced pairs and schema without IDs, notes or labels', () => {
+test('all ten models get the same counterbalanced pairs and schema without IDs, notes or labels', () => {
   const cases = own('challenge/notices.jsonl').trim().split('\n').map(JSON.parse);
   const items = schedule();
   assert.equal(items.length, 96);
@@ -72,7 +72,7 @@ test('all seven models get the same counterbalanced pairs and schema without IDs
       ]);
       assert.deepEqual(body.response_format.json_schema, { name: 'schedule', strict: true, schema });
       assert.equal(body.max_tokens, 2048);
-      assert.equal(body.temperature, model.id.startsWith('openai/') ? undefined : 0);
+      assert.equal(body.temperature, model.temperature ?? undefined);
       assert.deepEqual(body.provider, { require_parameters: true, data_collection: 'deny',
         max_price: { prompt: model.input, completion: model.output, request: 0 } });
     }
@@ -96,12 +96,12 @@ test('no paid dispatch with missing, resetting, excessive, or insufficient limit
 test('collection accounts for all first answers, exports only complete lanes and never overwrites', async t => {
   const h = harness(t);
   const summary = await h.run();
-  assert.equal(summary.completed, 672);
-  assert.equal(summary.reportedUsd, 0.000672);
+  assert.equal(summary.completed, 960);
+  assert.equal(summary.reportedUsd, 0.000960);
   assert.equal(summary.stopped,false);
-  assert.equal(h.calls.length,672);
+  assert.equal(h.calls.length,960);
   const snapshot = report(join(h.folder, 'complete'));
-  assert.equal(snapshot.models.length,7);
+  assert.equal(snapshot.models.length,10);
   for (const m of snapshot.models) {
     assert.equal(m.guided.correct,24);
     assert.equal(m.original.correct,24);
@@ -111,7 +111,7 @@ test('collection accounts for all first answers, exports only complete lanes and
     assert.ok(!h.logs.join(' ').includes(value));
   }
   await assert.rejects(h.run(), { code:'EEXIST' });
-  assert.equal(h.calls.length,672);
+  assert.equal(h.calls.length,960);
 });
 
 test('fail closed on unknowable charges, leaked credentials, changed route or interrupted transport', async t => {
@@ -128,11 +128,11 @@ test('fail closed on unknowable charges, leaked credentials, changed route or in
 });
 
 test('reserve covers concurrent lanes and a depleted key cannot launch the next request', async t => {
-  const h = harness(t,{state:{...limits,limit_remaining:0.56},reply:body=>({...mock(body),usage:{cost:0.08}})});
+  const h = harness(t,{state:{...limits,limit_remaining:0.80},reply:body=>({...mock(body),usage:{cost:0.08}})});
   const result = await h.run();
   assert.equal(result.stopped,true);
-  assert.equal(result.reportedUsd,0.56);
-  assert.equal(h.calls.length,7);
+  assert.equal(result.reportedUsd,0.80);
+  assert.equal(h.calls.length,10);
   assert.throws(() => report(join(h.folder,'complete')));
 });
 
@@ -151,4 +151,22 @@ test('refusals, truncation and bad outputs stay distinct from an explicit absten
     assert.equal(result.costUsd,data.usage.cost);
   }
   assert.deepEqual(record(mock(body),item,model,42).changes,[]);
+});
+
+test('extension roster is disjoint and the shared key needs enough remaining credit for both groups', async t => {
+  const initial = options(['--group', 'initial']);
+  const extension = options(['--group', 'extension', '--live', '--budget', '4']);
+  assert.deepEqual([...initial.selected, ...extension.selected], models);
+  assert.deepEqual(extension.selected.map(m => m.key), ['claude', 'mistral', 'deepseek']);
+  assert.throws(() => options(['--group', 'initial', '--model', 'grok']));
+  assert.throws(() => options(['--model', 'mini', '--group', 'extension']));
+  for (const remaining of [4, 1.85]) {
+    const h = harness(t, {state: {...limits, limit_remaining: remaining}});
+    await assert.rejects(h.run(extension, {priorUsd: 0.15, reserveUsd: 2}), /dedicated key/);
+    assert.equal(h.calls.length, 0);
+  }
+  const h = harness(t, {state: {...limits, limit_remaining: 3.7}});
+  const run = await h.run(extension, {priorUsd: 0.15, reserveUsd: 2});
+  assert.equal(run.completed, 288);
+  assert.equal(run.stopped, false);
 });

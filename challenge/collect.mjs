@@ -2,7 +2,7 @@ import { hash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseReply, providerLabel, replyMetrics, requestFor } from '../eval/protocol.mjs';
-import { models } from './models.mjs';
+import { extension, models } from './models.mjs';
 
 const api = 'https://openrouter.ai/api/v1/';
 const hold = 80_000; // Reserve eight cents per in-flight call, in microdollars.
@@ -48,7 +48,13 @@ export function options(args) {
         throw Error('Provide a positive budget up to $4');
       }
       budget = +value;
+    } else if (flag === '--group') {
+      if (seen.has('--model')) throw Error('Use one selector');
+      const group = args[++i];
+      if (!['initial', 'extension'].includes(group)) throw Error('Unknown group');
+      selected = group === 'extension' ? extension : models.filter(m => !extension.includes(m));
     } else if (flag === '--model') {
+      if (seen.has('--group')) throw Error('Use one selector');
       const name = args[++i];
       selected = models.filter(m => m.key === name);
       if (!selected.length) throw Error('Unknown model key');
@@ -91,8 +97,11 @@ export function record(data, item, model, latencyMs) {
   return result;
 }
 
-export async function collect({ live, budget, selected }, { folder, key, fetcher = fetch, log = console.log }) {
+export async function collect({ live, budget, selected }, {
+  folder, key, fetcher = fetch, log = console.log, priorUsd = 0, reserveUsd = 0,
+}) {
   if (!live || !Number.isFinite(budget) || !(budget > 0 && budget <= maxBudget) ||
+      ![priorUsd, reserveUsd].every(v => Number.isFinite(v) && v >= 0) ||
       !selected.length || new Set(selected).size !== selected.length || selected.some(m => !models.includes(m))) {
     throw Error('Invalid run plan');
   }
@@ -112,11 +121,12 @@ export async function collect({ live, budget, selected }, { folder, key, fetcher
   try { state = (await send()).data?.data; } catch { throw Error('Cannot check OpenRouter key'); }
   if (!Number.isFinite(state?.limit) || state.limit <= 0 || state.limit > budget ||
       state.limit_reset !== null || !Number.isFinite(state.limit_remaining) ||
-      state.limit_remaining > state.limit || state.limit_remaining * 1e6 < hold * selected.length) {
+      state.limit_remaining > state.limit || state.limit - state.limit_remaining < priorUsd ||
+      (state.limit_remaining - reserveUsd) * 1e6 < hold * selected.length) {
     throw Error('Requires a dedicated key capped within budget with no reset and sufficient credit');
   }
   // Allow for charge rounding and keep a buffer even after reserving each lane.
-  const ceiling = Math.floor(1e6 * Math.min(budget, state.limit_remaining, 3.80));
+  const ceiling = Math.floor(1e6 * Math.min(budget, state.limit_remaining - reserveUsd, 3.80));
   const dest = join(folder, 'complete');
   mkdirSync(folder, { mode: 0o700 });
   mkdirSync(dest, { mode: 0o700 });
