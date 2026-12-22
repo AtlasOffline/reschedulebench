@@ -1,0 +1,48 @@
+{"id":"hard-01","category":"Date math","reason":"The two 30-minute adjustments cancel out. The prior evening’s briefing is separate."}
+{"id":"hard-02","category":"Date math","reason":"The two potential dates remain unresolved. The equipment appointment cannot settle the direction."}
+{"id":"hard-03","category":"Virtual venues","reason":"The date rolls into August. The former stream is now the sole meeting venue."}
+{"id":"hard-04","category":"Date math","reason":"Two days reach February 29 in leap year 2040. Adding 50 minutes crosses midnight into March 1."}
+{"id":"hard-05","category":"Ambiguity","reason":"March 4 is settled. The new start could be 08:30 or 20:30 and the desk hours do not resolve it."}
+{"id":"hard-06","category":"Linked hearings","reason":"ML-17 receives 14:40 and then the ten-minute delay. Only the times were exchanged."}
+{"id":"hard-07","category":"Conditions","reason":"The written objection was sent a day late. Neither the call nor the date on the draft qualifies."}
+{"id":"hard-08","category":"Revisions","reason":"The two-day delay survived the failed vote. Only the venue transfer was rescinded."}
+{"id":"hard-09","category":"Conditions","reason":"There were 41 eligible registrations by noon. That exceeds 40 and triggers both changes."}
+{"id":"hard-10","category":"Virtual venues","reason":"The remote option changed while the in-person venue and start stayed fixed."}
+{"id":"hard-11","category":"Virtual venues","reason":"The cancellation removes a viewing option. The meeting place and noon start stand."}
+{"id":"hard-12","category":"Virtual venues","reason":"Bluefin Room is the only meeting venue. Net Cabin and Scale Hall serve the relay."}
+{"id":"hard-13","category":"Ambiguity","reason":"Both possible date orders yield June 6. Code S identifies South Atrium."}
+{"id":"hard-14","category":"Date math","reason":"Use the revised 00:10 curfew. Subtracting 25 minutes places the hearing on September 30."}
+{"id":"hard-15","category":"Ambiguity","reason":"Both July 8 and August 7 remain possible. A new room alone cannot complete the schedule."}
+{"id":"hard-16","category":"Conditions","reason":"The stair and lift were both unavailable at the controlling inspection. The later reopening does not count."}
+{"id":"hard-17","category":"Virtual venues","reason":"Spark Room replaces Ember Room. The meeting starts ten minutes after 16:30 roll call."}
+{"id":"hard-18","category":"Ambiguity","reason":"The panel form controls the hearing. Its day-first notation gives September 8."}
+{"id":"hard-19","category":"Revisions","reason":"Permission to publish a draft does not adopt its proposed date, time or venue."}
+{"id":"hard-20","category":"Virtual venues","reason":"The fallback has been withdrawn. Pier Lounge is for viewing and no new online room has been assigned."}
+{"id":"hard-21","category":"Date math","reason":"After the weekend and January 2 closure, January 3 and 4 are working days one and two. Add 35 minutes to 11:50."}
+{"id":"hard-22","category":"Date math","reason":"Subtracting 45 minutes from the new 00:40 end still gives 23:55 on December 31."}
+{"id":"hard-23","category":"Linked hearings","reason":"Move one day, add 110 minutes to noon and take the other board’s original room."}
+{"id":"hard-24","category":"Conditions","reason":"The repairs vote did not authorize relocation. Both conditions had to be met by noon."}
+{"id":"hard-25","category":"Linked hearings","reason":"P-3 ends at 16:45. The 15-minute interval puts P-4 at 17:00 in its own original room."}
+{"id":"hard-26","category":"Revisions","reason":"Only the room clause was readopted. The original date and start survive."}
+{"id":"hard-27","category":"Virtual venues","reason":"Closing the side annex does not activate the contingency. The recording is separate."}
+{"id":"hard-28","category":"Revisions","reason":"Notice 83 eliminates the only amendment in 81 and voids 82. The original appointment stands."}
+{"id":"hard-29","category":"Date math","reason":"Subtracting 55 minutes crosses into February 29 of leap year 2036. Registration opens earlier."}
+{"id":"hard-30","category":"Linked hearings","reason":"L-39 replaced L-93 on the agenda. Neither of the two hearings is a makeup for L-93."}
+{"id":"hard-31","category":"Linked hearings","reason":"An agenda item transferred to another panel. The D-14 meeting itself keeps its appointment."}
+{"id":"hard-32","category":"Ambiguity","reason":"Both entries have a clear date order but equal authority. No final choice of schedule is known."}
+{"id":"hard-33","category":"Revisions","reason":"Order 3 restores only the date. Order 2 adds 15 minutes to 7 pm. The venue from Order 1 survives."}
+{"id":"hard-34","category":"Conditions","reason":"Both gates closed. The two-gate rule overrides the earlier sign and moves the forum one day."}
+{"id":"hard-35","category":"Linked hearings","reason":"11:30 plus two hours still gives 13:30 for H-5. Only H-4 and the filing location changed."}
+{"id":"hard-36","category":"Linked hearings","reason":"A-24 is the displaced hearing. It inherits both the 20:00 start and Print Loft."}
+{"id":"hard-37","category":"Date math","reason":"The interval is exact but the engineering filing date is unknown. The objection deadline is a different event."}
+{"id":"hard-38","category":"Conditions","reason":"Exactly 60 paid applications qualified. The rule requires more than 60 by the deadline."}
+{"id":"hard-39","category":"Ambiguity","reason":"Both slips give December 9 once the month is fixed. The start is 15 minutes before 13:00."}
+{"id":"hard-40","category":"Ambiguity","reason":"The May confirmation resolves the numeric date. E selects East Court and the delay reaches noon."}
+{"id":"hard-41","category":"Conditions","reason":"The inspector issued red after the cutoff. A forecast from the weather office cannot trigger the move."}
+{"id":"hard-42","category":"Linked hearings","reason":"The workshop’s end is uncertain. An approximate finish cannot supply an exact public hearing start."}
+{"id":"hard-43","category":"Revisions","reason":"The makeup was revoked. The final slot is for refunds, so there is no replacement hearing."}
+{"id":"hard-44","category":"Virtual venues","reason":"The former viewing station becomes the only attendance venue. The live session starts 35 minutes earlier."}
+{"id":"hard-45","category":"Revisions","reason":"The veto removed only the time change. The adopted date is July 20."}
+{"id":"hard-46","category":"Revisions","reason":"C already restored Flint Chamber. Striking the delay restores the original 9:10 start too."}
+{"id":"hard-47","category":"Conditions","reason":"Eighteen objections trigger the venue rule alone. The original start survives."}
+{"id":"hard-48","category":"Ambiguity","reason":"The replacement needs a venue. Two annexes fit the description and the original hall is closed."}

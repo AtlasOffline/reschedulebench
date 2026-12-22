@@ -57,10 +57,20 @@ export function requestFor({ suite, before, after }, model) {
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
 const finished = new Set(['stop', 'completed', 'end_turn', 'stop_sequence', 'finish_reason_stop']);
 
-function providerLabel(value) {
+export function providerLabel(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 .()+_-]{0,59}$/.test(value) ||
       /\b(?:bearer|sk-|gh[pousr]_|github_pat_)/i.test(value)) return 'unreported';
   return value;
+}
+
+export function replyMetrics(usage = {}) {
+  return {
+    costUsd: Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : null,
+    promptTokens: count(usage.prompt_tokens),
+    completionTokens: count(usage.completion_tokens),
+    reasoningTokens: count(usage.completion_tokens_details?.reasoning_tokens),
+    cachedTokens: count(usage.prompt_tokens_details?.cached_tokens),
+  };
 }
 
 export function parseReply(data, item, model) {
@@ -93,12 +103,6 @@ export function parseReply(data, item, model) {
     changes: result.changes,
     provider: providerLabel(data.provider),
     returnedModel: data.model,
-    usage: {
-      costUsd: Number.isFinite(usage.cost) && usage.cost >= 0 ? usage.cost : null,
-      promptTokens: count(usage.prompt_tokens),
-      completionTokens: count(usage.completion_tokens),
-      reasoningTokens: count(usage.completion_tokens_details?.reasoning_tokens),
-      cachedTokens: count(usage.prompt_tokens_details?.cached_tokens),
-    },
+    usage: replyMetrics(usage),
   };
 }
