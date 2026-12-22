@@ -4,17 +4,17 @@
 
 **Did the meeting actually move?** Give an extractor an original notice and an update. It must return a complete replacement schedule or leave the calendar alone.
 
-[Interactive report](docs/report.html) · [All scores](challenge/RESULTS.md) · [Failure analysis](challenge/FINDINGS.md) · [Dataset](challenge/README.md) · [MIT](LICENSE)
+[Published report](https://atlasoffline.github.io/reschedulebench/report.html) · [Offline HTML](docs/report.html) · [All scores](challenge/RESULTS.md) · [Failure analysis](challenge/FINDINGS.md) · [Dataset](challenge/README.md) · [MIT](LICENSE)
 
 ## v1.2 · The municipal challenge
 
 A panel writes dates day first. Visitor passes use month first. Both say **08/09/2037**. Which date belongs on the public calendar?
 
-Open `docs/report.html` in a browser and select **Grok 4.7 → hard-18**. Original returned no change. Guided picked September 8 from the signed panel form and kept the 09:15 start at Oyster House. Expand **Compare all 7 models** to see how the other extractors handled the same evidence.
+Open `docs/report.html` from this checkout in a browser and select **Grok 4.7 → hard-18**. Original returned no change. Guided picked September 8 from the signed panel form and kept the 09:15 start at Oyster House. Expand **Compare all 10 models** to see how the other extractors handled the same evidence.
 
 [![Side-by-side decisions on the two date conventions](docs/challenge.png)](docs/report.html)
 
-## Seven models, two prompts, 48 new pairs
+## Ten models, two prompts, 48 new pairs
 
 [Original](protocol/prompt.txt) defines confirmed changes. [Guided](challenge/guided.txt) adds the virtual venue rule and checks for binding revisions, conditions and date arithmetic. Each model saw the same 48 pairs with each prompt. Always returning `[]` gets 24/48.
 
@@ -27,12 +27,15 @@ Open `docs/report.html` in a browser and select **Grok 4.7 → hard-18**. Origin
 | Llama 4 Scout | 15/48 | 18/48 | 4 | 1 | 569 ms | $0.00251 |
 | Qwen3.5 9B | 20/48 | 22/48 | 3 | 1 | 342.5 ms | $0.00204 |
 | Qwen4 35B A3B | 42/48 | 44/48 | 5 | 3 | 1359.5 ms | $0.00617 |
+| Claude Sonnet 5.6 | 48/48 | 48/48 | 0 | 0 | 1618 ms | $0.15296 |
+| Mistral 5 Flash | 47/48 | 48/48 | 1 | 0 | 1452 ms | $0.00577 |
+| DeepSeek V4.1 Flash | 45/48 | 46/48 | 1 | 0 | 1114.5 ms | $0.00322 |
 
-Fixed and regressed count individual cases. The median is elapsed time per request. Cost covers all 48 Guided calls per row. Both prompts together cost **$0.8479** across 672 requests.
+Fixed and regressed count individual cases. Rows follow collection order. The median is elapsed time per request. Cost covers all 48 Guided calls per row. Both prompts together cost **$1.1539** across 960 requests.
 
 **Grok 4.7 proposed no false moves** and scored 47/48 with Original and 48/48 with Guided. Its one gain used 3,577 reported completion tokens against 2,048 requested. Both prompts scored 39/39 on the subset where neither answer exceeded the request. [See the token breakdown](challenge/FINDINGS.md#token-accounting).
 
-Scores improved for 5 models and fell for 2. One response per setting on fictional data provides limited evidence about other workloads. Provider routes, reasoning defaults and supported settings varied.
+Seven models improved, two declined and Claude held at 48/48. Grok, Claude and Mistral tied on Guided. One response per setting on fictional data provides limited evidence about other workloads. Provider routes, reasoning defaults and supported settings varied.
 
 ## Replay offline
 

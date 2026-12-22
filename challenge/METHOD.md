@@ -6,7 +6,7 @@
 
 The extractor receives two fictional notices. A confirmed replacement must identify the same meeting and provide the exact date, local start time and venue. Preserve the fields that still apply. Return `{"changes":[]}` when there is no complete, unambiguous replacement. A canceled hearing may need a separate cancellation workflow.
 
-Use half the cases to test restraint. An extractor that always returns an empty list gets 24 of 48 right. Each of six categories has four confirmed replacements and four correct empty answers.
+Half the cases test restraint. An extractor that always returns an empty list gets 24 of 48 right. Each of six categories has four confirmed replacements and four correct empty answers.
 
 ## Paired design
 
@@ -20,7 +20,7 @@ The notices, answer key, prompts, route limits and order were frozen before meas
 - **Paired changes** count the same ID going from incorrect to correct or the reverse. Inspect both directions. Two prompts do not double the sample size. Each setting gets one observation, so differences can reflect sampling or routing variation.
 - **Latency** is the median of 48 client elapsed times from dispatch through response JSON parsing, including transit and provider queues. **Cost** sums OpenRouter’s reported `usage.cost` for the same 48 calls, including unusable replies. The evidence stores the returned model ID, provider label and available input, output, cached and reasoning token counts. Do not add reasoning to the completion count.
 
-The measured roster combines a fresh Grok 4.7 run with six lower-cost alternatives (672 calls). Claude Sonnet 5.6, Mistral 5 Flash and DeepSeek V4.1 Flash are configured in an optional extension and have no scores in this review build. Reproduce the measured roster with `--group initial`.
+The initial roster combined a fresh Grok 4.7 run with six lower-cost alternatives (672 calls). After seeing some initial results, we selected Claude Sonnet 5.6 as a similarly priced peer and Mistral 5 Flash and DeepSeek V4.1 Flash as two additional lower-cost families. We ran these three models after the initial group finished (288 additional calls). All ten models use the same frozen tasks, order, two prompts and scorer. None of the first group was replaced.
 
 These public examples diagnose specific errors. Models differ in price, size and reasoning behavior. Provider labels can also differ between prompts on the same case. A label is not a guarantee of identical hardware. See the [OpenRouter token guide](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) for how reported output and reasoning tokens relate. Treat the 2,048 setting as a request and inspect returned usage independently. We retain the provider’s reported counts as received.
 
@@ -49,20 +49,20 @@ node challenge/run.mjs --model grok
 
 Both commands plan offline. The estimate uses 1,700 input and 400 output tokens per call at the recorded [endpoint ceilings](models.mjs). At those assumptions the full ten-model plan is about $1.93. Actual prices and reasoning lengths can vary. Check the [model catalog](https://openrouter.ai/api/v1/models) and [route controls](https://openrouter.ai/docs/guides/routing/provider-selection) before authorizing a paid run.
 
-1. Use a clean checkout. Make a dedicated [OpenRouter key](https://openrouter.ai/settings/keys) with a lifetime credit cap no higher than your approved budget, at most $4, and no reset. Use it for one collection only. Keep the key out of chat, files, command arguments, logs and CI.
+1. Use a clean checkout. Make a dedicated [OpenRouter key](https://openrouter.ai/settings/keys) with a lifetime credit cap no higher than your approved budget, at most $4, and no reset. Dedicate it to this comparison only. Keep the key out of chat, files, command arguments, logs and CI.
 2. Inject `OPENROUTER_API_KEY` for that process using a local secret manager or masked input. The following PowerShell 7 example **makes paid requests**. Replace the live command with `node challenge/run.mjs --model grok --live --budget 4` to collect only Grok.
 3. Revoke the temporary key afterward, including after an interruption. Check the account for any charge that did not reach the client.
 
 ```powershell
 $env:OPENROUTER_API_KEY = Read-Host 'Dedicated capped OpenRouter key' -MaskInput
 try {
-  node challenge/run.mjs --group initial --live --budget 4
+  node challenge/run.mjs --live --budget 4
 } finally {
   Remove-Item Env:OPENROUTER_API_KEY -ErrorAction SilentlyContinue
 }
 ```
 
-The CLI verifies the [provider-side limit](https://openrouter.ai/docs/api/reference/limits) before sending a notice. It stops dispatch at the lesser of available key credit, the CLI budget and $3.80, reserving $0.08 per in-flight request within that ceiling. Charges round upward to microdollars for budget checks. The local reserve guards against concurrent requests. The key cap remains essential.
+The CLI verifies the [provider-side limit](https://openrouter.ai/docs/api/reference/limits) before sending a notice. It stops dispatch at the lesser of available key credit, the CLI budget and $3.80, reserving $0.08 per in-flight request within that ceiling. Charges round upward to microdollars for budget checks. The local reserve guards against concurrent requests. The key cap remains essential. For the second group in this study we also subtracted the first group’s reported cost from the local ceiling before starting.
 
 Alternatively, choose `--group initial` or `--group extension` instead of the full plan. The corresponding folders are `local/challenge-initial/` and `local/challenge-extension/`. If reproducing both groups, use the same dedicated lifetime-limited key sequentially, verifying remaining credit between groups. A complete ten-model run already includes both groups.
 
@@ -70,11 +70,11 @@ A missing charge, unexpected route, interrupted request or logging failure stops
 
 ## Review before sharing
 
-The runner refuses to replace an existing run directory. The seven-model collection writes to `local/challenge-initial/`. A single model uses `local/challenge-<key>/`. Keep the plan, progress log and summary private. The `complete/` subdirectory contains one file per fully measured model. Recompute the scores before copying any evidence.
+The runner refuses to replace an existing run directory. A full collection writes to `local/challenge-run/`. A single model uses `local/challenge-<key>/`. Keep the plan, progress log and summary private. The `complete/` subdirectory contains one file per fully measured model. Recompute the scores before copying any evidence.
 
 ```sh
-node challenge.mjs --from local/challenge-initial/complete
-node challenge.mjs --from local/challenge-initial/complete --html
+node challenge.mjs --from local/challenge-run/complete
+node challenge.mjs --from local/challenge-run/complete --html
 ```
 
 Each file has 96 rows keyed by `id` and `prompt`. An accepted answer includes `changes`. An unusable answer has `changes: null` and an explicit status. Inspect free text, especially locations and route names. Check totals against the private summary. Exclude all headers, raw replies, request identifiers and reasoning text. Never publish the run directory.

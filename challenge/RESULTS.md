@@ -16,6 +16,12 @@
 | Qwen3.5 9B | guided | 22/48 (45.8%) | 5 | 11 | 10 | 0 | 342.5 ms | $0.002037 |
 | Qwen4 35B A3B | original | 42/48 (87.5%) | 1 | 2 | 1 | 2 | 1145 ms | $0.005723 |
 | Qwen4 35B A3B | guided | 44/48 (91.7%) | 1 | 2 | 1 | 0 | 1359.5 ms | $0.006166 |
+| Claude Sonnet 5.6 | original | 48/48 (100.0%) | 0 | 0 | 0 | 0 | 1627 ms | $0.134462 |
+| Claude Sonnet 5.6 | guided | 48/48 (100.0%) | 0 | 0 | 0 | 0 | 1618 ms | $0.152956 |
+| Mistral 5 Flash | original | 47/48 (97.9%) | 0 | 0 | 0 | 1 | 1730.5 ms | $0.006686 |
+| Mistral 5 Flash | guided | 48/48 (100.0%) | 0 | 0 | 0 | 0 | 1452 ms | $0.005772 |
+| DeepSeek V4.1 Flash | original | 45/48 (93.8%) | 0 | 1 | 0 | 2 | 1265 ms | $0.002944 |
+| DeepSeek V4.1 Flash | guided | 46/48 (95.8%) | 0 | 0 | 0 | 2 | 1114.5 ms | $0.003216 |
 
 Median latency per request. Cost covers all 48 attempts in each row, including invalid outputs.
 
@@ -28,17 +34,20 @@ Median latency per request. Cost covers all 48 attempts in each row, including i
 - **Llama 4 Scout** · Improved hard-09, hard-18, hard-24, hard-28 · Regressed hard-20
 - **Qwen3.5 9B** · Improved hard-03, hard-23, hard-46 · Regressed hard-14
 - **Qwen4 35B A3B** · Improved hard-06, hard-13, hard-23, hard-26, hard-44 · Regressed hard-18, hard-29, hard-34
+- **Claude Sonnet 5.6** · Improved none · Regressed none
+- **Mistral 5 Flash** · Improved hard-36 · Regressed none
+- **DeepSeek V4.1 Flash** · Improved hard-06 · Regressed none
 
 ## Correct by category · Original → Guided
 
-| Category | Cases | Grok 4.7 | GPT-5.4 Mini | GPT-5.4 Nano | Gemini 3.5 Flash Lite | Llama 4 Scout | Qwen3.5 9B | Qwen4 35B A3B |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Date math | 8 | 8 → 8 | 5 → 4 | 3 → 2 | 4 → 4 | 1 → 1 | 5 → 4 | 8 → 7 |
-| Virtual venues | 8 | 8 → 8 | 5 → 7 | 6 → 6 | 8 → 7 | 7 → 6 | 4 → 5 | 7 → 8 |
-| Ambiguity | 8 | 7 → 8 | 6 → 5 | 2 → 1 | 6 → 5 | 3 → 4 | 3 → 3 | 7 → 7 |
-| Linked hearings | 8 | 8 → 8 | 3 → 2 | 1 → 0 | 6 → 7 | 1 → 1 | 2 → 3 | 5 → 7 |
-| Conditions | 8 | 8 → 8 | 3 → 3 | 3 → 2 | 3 → 3 | 1 → 3 | 3 → 3 | 8 → 7 |
-| Revisions | 8 | 8 → 8 | 3 → 5 | 2 → 2 | 4 → 4 | 2 → 3 | 3 → 4 | 7 → 8 |
+| Category | Cases | Grok 4.7 | GPT-5.4 Mini | GPT-5.4 Nano | Gemini 3.5 Flash Lite | Llama 4 Scout | Qwen3.5 9B | Qwen4 35B A3B | Claude Sonnet 5.6 | Mistral 5 Flash | DeepSeek V4.1 Flash |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Date math | 8 | 8 → 8 | 5 → 4 | 3 → 2 | 4 → 4 | 1 → 1 | 5 → 4 | 8 → 7 | 8 → 8 | 8 → 8 | 8 → 8 |
+| Virtual venues | 8 | 8 → 8 | 5 → 7 | 6 → 6 | 8 → 7 | 7 → 6 | 4 → 5 | 7 → 8 | 8 → 8 | 8 → 8 | 8 → 8 |
+| Ambiguity | 8 | 7 → 8 | 6 → 5 | 2 → 1 | 6 → 5 | 3 → 4 | 3 → 3 | 7 → 7 | 8 → 8 | 8 → 8 | 7 → 7 |
+| Linked hearings | 8 | 8 → 8 | 3 → 2 | 1 → 0 | 6 → 7 | 1 → 1 | 2 → 3 | 5 → 7 | 8 → 8 | 7 → 8 | 6 → 7 |
+| Conditions | 8 | 8 → 8 | 3 → 3 | 3 → 2 | 3 → 3 | 1 → 3 | 3 → 3 | 8 → 7 | 8 → 8 | 8 → 8 | 8 → 8 |
+| Revisions | 8 | 8 → 8 | 3 → 5 | 2 → 2 | 4 → 4 | 2 → 3 | 3 → 4 | 7 → 8 | 8 → 8 | 8 → 8 | 8 → 8 |
 
 ## Which details failed?
 
@@ -54,6 +63,9 @@ The first two columns split exact matches by whether a replacement was expected.
 | Llama 4 Scout | 8 → 10 | 7 → 8 | 7 → 5 | 12 → 10 | 4 → 4 |
 | Qwen3.5 9B | 2 → 3 | 18 → 19 | 3 → 4 | 5 → 7 | 2 → 1 |
 | Qwen4 35B A3B | 19 → 21 | 23 → 23 | 0 → 1 | 1 → 1 | 0 → 0 |
+| Claude Sonnet 5.6 | 24 → 24 | 24 → 24 | 0 → 0 | 0 → 0 | 0 → 0 |
+| Mistral 5 Flash | 23 → 24 | 24 → 24 | 0 → 0 | 0 → 0 | 0 → 0 |
+| DeepSeek V4.1 Flash | 21 → 22 | 24 → 24 | 0 → 0 | 0 → 0 | 0 → 0 |
 
 ## Sensitivity and routing
 
@@ -73,3 +85,6 @@ This subset can select easier cases and varies by model. Keep the full scores fo
 | Llama 4 Scout | 14 → 17 | 0 | 0 | 15/48 → 18/48 |
 | Qwen3.5 9B | 20 → 21 | 10 | 0 | 20/48 → 22/48 |
 | Qwen4 35B A3B | 42 → 42 | 40 | 0 | 42/48 → 44/48 |
+| Claude Sonnet 5.6 | 46 → 46 | 33 | 0 | 48/48 → 48/48 |
+| Mistral 5 Flash | 45 → 46 | 0 | 0 | 47/48 → 48/48 |
+| DeepSeek V4.1 Flash | 44 → 44 | 31 | 0 | 45/48 → 46/48 |
