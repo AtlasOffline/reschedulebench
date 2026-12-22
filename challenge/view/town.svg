@@ -1,4 +1,4 @@
-<svg class="town" viewBox="0 0 458 162" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<svg class="town" viewBox="0 0 458 162" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <pattern id="windows" width="9" height="12" patternUnits="userSpaceOnUse">
       <path d="M3 2h3v6H3z" fill="#69b8a4"/>

@@ -160,11 +160,14 @@ test('extension roster is disjoint and the shared key needs enough remaining cre
   assert.deepEqual(extension.selected.map(m => m.key), ['claude', 'mistral', 'deepseek']);
   assert.throws(() => options(['--group', 'initial', '--model', 'grok']));
   assert.throws(() => options(['--model', 'mini', '--group', 'extension']));
-  for (const remaining of [4, 1.85]) {
+  for (const remaining of [2.22, 1.85]) {
     const h = harness(t, {state: {...limits, limit_remaining: remaining}});
     await assert.rejects(h.run(extension, {priorUsd: 0.15, reserveUsd: 2}), /dedicated key/);
     assert.equal(h.calls.length, 0);
   }
+  const delayed = harness(t);
+  await assert.rejects(delayed.run(extension, {priorUsd: 3.65}), /dedicated key/);
+  assert.equal(delayed.calls.length, 0);
   const h = harness(t, {state: {...limits, limit_remaining: 3.7}});
   const run = await h.run(extension, {priorUsd: 0.15, reserveUsd: 2});
   assert.equal(run.completed, 288);

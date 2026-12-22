@@ -1,8 +1,8 @@
 {
   "name": "reschedulebench",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Offline benchmark for extracting confirmed schedule changes from meeting notices",
+  "description": "Replay paired municipal scheduling evaluations and score your own extractor offline",
   "license": "MIT",
   "engines": { "node": "24.x" },
   "scripts": { "test": "node --test" }

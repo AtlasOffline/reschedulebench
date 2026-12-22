@@ -79,11 +79,13 @@ function checkAttempt({ prompt, status, changes, ...metrics }, model) {
 function summary(cases, rows, prompt) {
   const counts = { correct: 0, false: 0, missed: 0, wrong: 0, invalid: 0 };
   const results = cases.map(({ id, expected }) => {
-    const { status, changes, latencyMs, costUsd } = rows.get(prompt + '/' + id);
+    const { status, changes, latencyMs, costUsd, provider, promptTokens, completionTokens,
+      reasoningTokens, cachedTokens } = rows.get(prompt + '/' + id);
     // Non-answers count against accuracy, even when the correct decision was [].
     const { type, fields = [] } = status === 'accepted' ? decision(expected, changes) : { type: 'invalid' };
     counts[type]++;
-    return { id, status, changes, type, fields, latencyMs, costUsd };
+    return { id, status, changes, type, fields, latencyMs, costUsd, provider,
+      promptTokens, completionTokens, reasoningTokens, cachedTokens };
   });
   const times = results.map(r => r.latencyMs).sort((a, b) => a - b);
   const mid = times.length / 2;
@@ -179,6 +181,39 @@ export function markdown({ version, cases, models }) {
   for (const [i, { category, count }] of models[0].categories.entries()) {
     const cells = models.map(({ categories }) => categories[i].original + ' → ' + categories[i].guided);
     lines.push('| ' + [category, count, ...cells].join(' | ') + ' |');
+  }
+  lines.push('', '## Which details failed?', '',
+    'Each pair of numbers is Original → Guided. A wrong replacement may fail more than one field.',
+    'The first two columns split exact matches by whether a replacement was expected.', '',
+    '| Model | Moves correct / 24 | Empty correct / 24 | Wrong date | Wrong time | Wrong venue |',
+    '| --- | ---: | ---: | ---: | ---: | ---: |');
+  for (const model of models) {
+    const tally = test => prompts.map(p => model[p].results.filter(test).length).join(' → ');
+    const polarity = n => tally(r => r.type === 'correct' && r.changes.length === n);
+    const misses = ['date', 'time', 'location'].map(f => tally(r => r.fields.includes(f)));
+    lines.push('| ' + [model.name, polarity(1), polarity(0), ...misses].join(' | ') + ' |');
+  }
+  lines.push('', '## Sensitivity and routing', '',
+    'The diagnostic column omits hard-06 and hard-23, where the target hearing is implicit.',
+    'The full scores above keep both. The diagnostic was added after seeing initial results.',
+    'Provider switches count pairs whose two responses had different reported route labels.',
+    'Above request counts responses over 2,048 completion tokens across both prompts.',
+    'Within request shows exact matches only on IDs where both answers stayed within that count.',
+    'This subset can select easier cases and varies by model. Keep the full scores for comparison.', '',
+    '| Model | Correct / 46, Original → Guided | Provider switches / 48 | Above request / 96 | Within request, Original → Guided |',
+    '| --- | ---: | ---: | ---: | ---: |');
+  for (const {name, original, guided} of models) {
+    const sensitivity = [original, guided].map(row => row.results.filter(r =>
+      r.type === 'correct' && !['hard-06', 'hard-23'].includes(r.id)).length);
+    const changed = original.results.filter((r, i) => r.provider !== guided.results[i].provider).length;
+    const all = [...original.results, ...guided.results];
+    const over = all.some(r => r.completionTokens === null) ? '—' : all.filter(r => r.completionTokens > 2048).length;
+    const unknown = all.some(r => r.provider === 'unreported');
+    const within = original.results.map((_, i) => i).filter(i =>
+      [original, guided].every(s => Number.isFinite(s.results[i].completionTokens) && s.results[i].completionTokens <= 2048));
+    const check = within.length ? [original, guided].map(s =>
+      within.filter(i => s.results[i].type === 'correct').length + '/' + within.length).join(' → ') : '—';
+    lines.push('| ' + [name, sensitivity.join(' → '), unknown ? '—' : changed, over, check].join(' | ') + ' |');
   }
   return lines.join('\n') + '\n';
 }

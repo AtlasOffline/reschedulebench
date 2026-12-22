@@ -14,8 +14,10 @@ function project({ cases, prompts, models }) {
       correct, falseChanges, missedChanges, wrongDetails, invalid, medianLatencyMs, costUsd,
       results: cases.map(({ id }) => {
         if (!index.has(id)) throw Error('Missing case ' + id);
-        const { changes, type, status, latencyMs, costUsd } = index.get(id);
-        return { changes: changes === null ? null : schedule(changes), type, status, latencyMs, costUsd };
+        const { changes, type, status, latencyMs, costUsd, provider, promptTokens,
+          cachedTokens, completionTokens, reasoningTokens } = index.get(id);
+        return { changes: changes === null ? null : schedule(changes), type, status, latencyMs, costUsd,
+          provider, promptTokens, cachedTokens, completionTokens, reasoningTokens };
       }),
     };
   }
@@ -118,6 +120,7 @@ export function render(data) {
     <div class="filters">
       <select id="topic" aria-label="Filter by topic"></select>
       <select id="filter" aria-label="Filter by result"></select>
+      <span id="topic-score" aria-live="polite"></span>
       <span id="count"></span>
       <div id="pager">
         <button type="button" id="prev" aria-label="Previous case">
@@ -130,6 +133,10 @@ export function render(data) {
       </div>
     </div>
     <div id="details"></div>
+    <details id="across">
+      <summary><span id="across-heading"></span><span id="across-score"></span></summary>
+      <div id="across-list"></div>
+    </details>
     <div id="announce" class="sr" aria-live="polite" aria-atomic="true"></div>
   </section>
   <footer>
@@ -144,6 +151,7 @@ export function render(data) {
     <dt>Four ways to miss</dt><dd>A false change adds an unnecessary schedule. A missed change omits a confirmed move. Wrong details count once even when multiple fields differ. An invalid response counts as incorrect and never becomes an empty list.</dd>
     <dt>Original and Guided</dt><dd>Both prompts use the same cases. A fix goes from incorrect to correct. A regression goes from correct to incorrect. The net change in correct cases is fixes minus regressions. Changed answers compare two valid schedules or empty lists.</dd>
     <dt>Timing and cost</dt><dd>Switch prompts to update the case strips, error counts, median client time per request and total reported cost in US dollars. Individual case times include network delay. A dash means unavailable.</dd>
+    <dt>Token usage</dt><dd>Expand the usage line under an answer for provider and token details. Some providers reported more than the requested 2,048 completion tokens. Reasoning tokens are included in completion counts. These totals can differ even for identical answers.</dd>
     <dt>Reading the evidence</dt><dd>Prompt differences describe these observations only. They cannot establish reliable rankings or guarantee that the same change will help another workload.</dd>
   </dl>
   <h3>Model IDs</h3><ul id="model-ids"></ul>

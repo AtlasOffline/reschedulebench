@@ -2,26 +2,70 @@
 
 [![Tests](https://github.com/AtlasOffline/reschedulebench/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/AtlasOffline/reschedulebench/actions/workflows/test.yml)
 
-**Did the meeting actually move?** Compare five models on 50 fictional notice pairs, or score your own extractor. The benchmark checks whether a new date, time or venue is confirmed.
+**Did the meeting actually move?** Give an extractor an original notice and an update. It must return a complete replacement schedule or leave the calendar alone.
 
-**[Open the live report](https://atlasoffline.github.io/reschedulebench/report.html)** · [Offline copy](docs/report.html) · [How scoring works](protocol/README.md) · [MIT](LICENSE)
+[Interactive report](docs/report.html) · [All scores](challenge/RESULTS.md) · [Failure analysis](challenge/FINDINGS.md) · [Dataset](challenge/README.md) · [MIT](LICENSE)
 
-Try **Original → vm-06** to see how four models missed the same online hearing. The case review shows both prompts’ answers together. Select **Download HTML** in the live report to keep a copy that works offline. No account, installation or API calls are needed to explore the results.
+## v1.2 · The municipal challenge
 
-[![Original and clarified answers for the same hearing in Rowan Room](docs/comparison.png)](https://atlasoffline.github.io/reschedulebench/report.html)
+A panel writes dates day first. Visitor passes use month first. Both say **08/09/2037**. Which date belongs on the public calendar?
 
-## Replay the results
+Open `docs/report.html` in a browser and select **Grok 4.7 → hard-18**. Original returned no change. Guided picked September 8 from the signed panel form and kept the 09:15 start at Oyster House. Expand **Compare all 7 models** to see how the other extractors handled the same evidence.
 
-With Node.js 24, run these commands from the repository root. No packages, network access or API key are needed.
+[![Side-by-side decisions on the two date conventions](docs/challenge.png)](docs/report.html)
+
+## Seven models, two prompts, 48 new pairs
+
+[Original](protocol/prompt.txt) defines confirmed changes. [Guided](challenge/guided.txt) adds the virtual venue rule and checks for binding revisions, conditions and date arithmetic. Each model saw the same 48 pairs with each prompt. Always returning `[]` gets 24/48.
+
+| Model | Original | Guided | Fixed | Regressed | Guided median | Guided USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Grok 4.7 | 47/48 | 48/48 | 1 | 0 | 10592 ms | $0.36687 |
+| GPT-5.4 Mini | 25/48 | 26/48 | 5 | 4 | 636.5 ms | $0.02355 |
+| GPT-5.4 Nano | 17/48 | 13/48 | 1 | 5 | 511.5 ms | $0.00652 |
+| Gemini 3.5 Flash Lite | 31/48 | 30/48 | 4 | 5 | 547 ms | $0.00902 |
+| Llama 4 Scout | 15/48 | 18/48 | 4 | 1 | 569 ms | $0.00251 |
+| Qwen3.5 9B | 20/48 | 22/48 | 3 | 1 | 342.5 ms | $0.00204 |
+| Qwen4 35B A3B | 42/48 | 44/48 | 5 | 3 | 1359.5 ms | $0.00617 |
+
+Fixed and regressed count individual cases. The median is elapsed time per request. Cost covers all 48 Guided calls per row. Both prompts together cost **$0.8479** across 672 requests.
+
+**Grok 4.7 proposed no false moves** and scored 47/48 with Original and 48/48 with Guided. Its one gain used 3,577 reported completion tokens against 2,048 requested. Both prompts scored 39/39 on the subset where neither answer exceeded the request. [See the token breakdown](challenge/FINDINGS.md#token-accounting).
+
+Scores improved for 5 models and fell for 2. One response per setting on fictional data provides limited evidence about other workloads. Provider routes, reasoning defaults and supported settings varied.
+
+## Replay offline
+
+Use Node.js 24. No install, account or network access is needed.
 
 ```sh
-node compare.mjs          # Markdown tables
-node compare.mjs --html   # Rebuild local/report.html
-node compare.mjs --json   # Scores and individual predictions
+node challenge.mjs          # Accuracy, errors, latency and cost
+node challenge.mjs --html   # Open local/challenge.html
+node challenge.mjs --json   # Individual predictions and metrics
 node --test
 ```
 
-## Results · v1.1.0
+For a new paid run, start with the [protocol and spending controls](challenge/METHOD.md). `node challenge/run.mjs` alone only prints the plan.
+
+## Try your extractor
+
+Read [the inputs](challenge/notices.jsonl) one pair at a time. Send only `before` and `after`. Attach the ID locally and save 48 JSONL rows in any order. These two examples show a valid empty answer and a confirmed midnight change.
+
+```jsonl
+{"id":"hard-01","changes":[]}
+{"id":"hard-04","changes":[{"date":"2040-03-01","time":"00:25","location":"Plow Barn"}]}
+```
+
+```sh
+node challenge.mjs --score local/predictions.jsonl
+```
+
+The scorer checks date, local start time and exact venue. It separates false changes, missed moves and wrong details. Missing, duplicate, unknown or malformed records fail validation. A cancellation without a firm replacement gets `[]`. Route cancellations to a separate review step.
+
+<details>
+<summary>Earlier study · 50 main cases and 18 virtual cases</summary>
+
+[Five-model report](docs/v1.1.html) · [Original Grok miss and investigation](evaluations/README.md#why-test-virtual-venues) · [Scoring starter](protocol/README.md)
 
 | Model | Main | Virtual, original | Virtual, clarified | Main median | Main cost (USD) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -31,29 +75,12 @@ node --test
 | Grok 4.7 | 49/50 | 15/18 | 18/18 | 2789.5 ms | $0.176456 |
 | Qwen4 Max | 50/50 | 17/18 | 18/18 | 1682 ms | $0.037080 |
 
-In [vm-06](follow-up/virtual/notices.jsonl#L6), the authority canceled the in-person portion of a hearing and moved all comments online. After the prompt distinguished a required online venue from an optional livestream, all five models identified Rowan Room.
-
-The two virtual columns use the same 18 new pairs. Every error was a missed move. The main-set columns show median time per request and total cost for 50 requests. We preserved Grok’s earlier runs. Temperature support, routes and timing methods varied. These small public sets are useful for diagnosing errors and provide limited evidence about performance elsewhere.
-
-[All scores and study design](evaluations/README.md) · [The original miss](evaluations/README.md#why-test-virtual-venues) · [Optional paid evaluation](eval/README.md)
-
-## Try your extractor
-
-Pass only `before` and `after` from [notices.jsonl](notices.jsonl) to your extractor. Attach each ID locally. For a confirmed change to the date, local start time or venue, carry forward unchanged fields. Otherwise return an empty list, including for proposals and cancellations without replacements.
-
-```jsonl
-{"id":"nb-01","changes":[{"date":"2031-04-10","time":"19:15","location":"Wick Hall"}]}
-{"id":"nb-02","changes":[]}
-```
+The v1.1 scores and predictions are preserved. In `vm-06`, four models missed an online-only hearing with the original prompt. All five identified Rowan Room with the venue clarification. These separate cases do not enter the v1.2 scores.
 
 ```sh
-node score.mjs --split examples/predictions.jsonl
+node compare.mjs
+node score.mjs examples/predictions.jsonl
 node score.mjs examples/flawed.jsonl
-node score.mjs examples/abstain.jsonl
 ```
 
-The **synthetic** examples score 50/50 and 49/50. The flawed one moves a meeting before the vote. Always returning an empty list scores [25/50](examples/abstain.jsonl).
-
-Save your predictions as UTF-8 JSONL with all 50 IDs in any order, then run `node score.mjs local/predictions.jsonl`. The scorer requires an exact date, 24-hour time and case-sensitive venue. It reports false changes, missed changes and wrong details separately. Invalid, missing, unknown or duplicate records exit 1. Valid predictions exit 0 regardless of accuracy.
-
-[Starter script](protocol/README.md) · [Answer key](expected.jsonl) · [Decision notes](RATIONALE.md) · [Virtual cases](follow-up/README.md)
+</details>

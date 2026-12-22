@@ -105,6 +105,20 @@ test('replay rejects incomplete, extra, duplicated and corrupted attempts withou
   assert.throws(() => report(dir), /Unexpected file/);
 });
 
+test('token and target sensitivity exclude whole pairs without mutating the primary score', t => {
+  const dir = temporary(t);
+  const rows = attempts();
+  Object.assign(rows.find(r => r.id === 'hard-06' && r.prompt === 'guided'),
+    { changes: [], provider: 'Other', completionTokens: 2050 });
+  rows.find(r => r.id === 'hard-06' && r.prompt === 'original').completionTokens = 3000;
+  rows.find(r => r.id === 'hard-03' && r.prompt === 'original').completionTokens = 2048;
+  save(dir, lines(rows));
+  const data = report(dir);
+  assert.match(markdown(data), /46 → 46 \| 1 \| 2 \| 47\/47 → 47\/47/);
+  assert.deepEqual(data.models[0].paired.regressed, ['hard-06']);
+  assert.equal(data.models[0].guided.correct, 47);
+});
+
 test('accepted predictions require a valid schedule array and non-answers require an explicit status and null', t => {
   const dir = temporary(t);
   const [first, ...rest] = attempts();

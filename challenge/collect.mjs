@@ -72,7 +72,7 @@ export function estimate({ selected }) {
     ...selected.map(m => [m.key, m.id, '$' + cost(m).toFixed(3)].join(' · ')),
     count * selected.length + ' calls · estimate $' + selected.reduce((s,m) => s + cost(m), 0).toFixed(2)
       + ' assuming 1,700 input and 400 output tokens per call. Actual charges vary.',
-    'No client retries. Strict schema. Up to 2,048 output tokens. Maximum budget $4.',
+    'No client retries. Strict schema. Requested max_tokens 2,048. Maximum budget $4.',
   ].join('\n');
 }
 
@@ -121,12 +121,16 @@ export async function collect({ live, budget, selected }, {
   try { state = (await send()).data?.data; } catch { throw Error('Cannot check OpenRouter key'); }
   if (!Number.isFinite(state?.limit) || state.limit <= 0 || state.limit > budget ||
       state.limit_reset !== null || !Number.isFinite(state.limit_remaining) ||
-      state.limit_remaining > state.limit || state.limit - state.limit_remaining < priorUsd ||
-      (state.limit_remaining - reserveUsd) * 1e6 < hold * selected.length) {
+      state.limit_remaining > state.limit) {
     throw Error('Requires a dedicated key capped within budget with no reset and sufficient credit');
   }
-  // Allow for charge rounding and keep a buffer even after reserving each lane.
-  const ceiling = Math.floor(1e6 * Math.min(budget, state.limit_remaining - reserveUsd, 3.80));
+  // Local accounting and key balances can update at different times. Honor
+  // the smaller allowance, charging previous groups against the shared cap.
+  const ceiling = Math.floor(1e6 * (Math.min(state.limit_remaining,
+    Math.min(budget, state.limit, 3.80) - priorUsd) - reserveUsd));
+  if (ceiling < hold * selected.length) {
+    throw Error('Requires a dedicated key capped within budget with no reset and sufficient credit');
+  }
   const dest = join(folder, 'complete');
   mkdirSync(folder, { mode: 0o700 });
   mkdirSync(dest, { mode: 0o700 });

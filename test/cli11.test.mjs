@@ -14,7 +14,7 @@ const run = (cwd, ...args) => spawnSync(process.execPath, ['compare.mjs', ...arg
 
 test('version, Markdown, JSON and both published tables reproduce the evidence', () => {
   const data = comparison();
-  assert.equal(JSON.parse(read('package.json')).version, data.version);
+  assert.equal(data.version, '1.1.0');
   assert.equal(JSON.parse(read('package.json')).license, 'MIT');
   assert.equal(run(root).stdout, markdown(data));
   assert.deepEqual(JSON.parse(run(root, '--json').stdout), data);
@@ -35,7 +35,7 @@ test('HTML is reproducible in a clean folder and never replaces an unrelated fil
     'protocol', 'evaluations', 'follow-up']) cpSync(join(root, path), join(cwd, path), { recursive: true });
   const html = join(cwd, 'local', 'report.html');
   const expected = renderHtml(comparison());
-  assert.equal(read('docs/report.html'), expected, 'Rebuild the downloadable report after changing its data or viewer');
+  assert.equal(read('docs/v1.1.html'), expected, 'The archived report should still reproduce byte for byte');
   for (let i = 0; i < 2; i++) {
     assert.equal(run(cwd, '--html').status, 0);
     assert.equal(readFileSync(html, 'utf8'), expected);

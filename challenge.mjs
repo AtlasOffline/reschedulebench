@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { markdown, report, scoreFile } from './challenge/report.mjs';
 
@@ -18,6 +18,12 @@ async function saveHtml(data) {
   if (!lstatSync(folder).isDirectory() ||
       (existing && (!existing.isFile() || !readFileSync(path, 'utf8').startsWith(marker)))) {
     throw new Error('Move the existing local/challenge.html before generating this report');
+  }
+  const archive = join(import.meta.dirname, 'docs', 'v1.1.html');
+  const companion = join(folder, 'v1.1.html');
+  if (lstatSync(archive, { throwIfNoEntry: false })?.isFile() &&
+      !lstatSync(companion, { throwIfNoEntry: false })) {
+    copyFileSync(archive, companion, constants.COPYFILE_EXCL);
   }
   writeFileSync(path, html, { flag: existing ? 'w' : 'wx', mode: 0o600 });
   console.log('Open local/challenge.html in a browser. The report works offline.');

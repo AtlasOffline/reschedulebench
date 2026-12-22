@@ -9,6 +9,7 @@ const deepLink = new URLSearchParams(location.hash.slice(1));
 let active = models.find(m => m.key === deepLink.get('model')) ?? models.find(m => m.key === 'grok') ?? models[0];
 let promptKey = deepLink.get('prompt') === 'original' ? 'original' : 'guided';
 let selected = cases.findIndex(c => c.id === deepLink.get('case'));
+const requestedCase = selected >= 0;
 let visible = [];
 const all = cases.map((_, index) => index);
 const correct = result => result.type === 'correct';
@@ -98,12 +99,13 @@ function rowFor(model) {
     // Switching models keeps the case in view even if its outcome changes.
     refresh('all');
     if (event.detail === 0) get('model').focus();
-    if (window.matchMedia('(max-width: 960px)').matches) get('review').scrollIntoView({ block: 'start' });
+    const narrow = window.matchMedia('(max-width: 960px)').matches;
+    get('review').scrollIntoView({ block: narrow ? 'start' : 'nearest' });
   };
   return tr;
 }
 
-function answer(title, changes, expected, result) {
+function answer(title, changes, expected, result, showUsage = false) {
   const box = node('section');
   const heading = node('h3', title);
   box.append(heading);
@@ -127,6 +129,16 @@ function answer(title, changes, expected, result) {
     }
     box.append(schedule);
   }
+  if (showUsage && result && Number.isFinite(result.completionTokens)) {
+    const above = result.completionTokens > 2048;
+    const usage = node('details', '', above ? 'usage above' : 'usage');
+    const label = result.completionTokens.toLocaleString('en-US') + ' completion tokens';
+    usage.append(node('summary', label + (above ? ' · Above 2,048 requested' : '')));
+    const num = n => Number.isFinite(n) ? n.toLocaleString('en-US') : '—';
+    usage.append(node('p', [result.provider, num(result.promptTokens) + ' input',
+      num(result.cachedTokens) + ' cached', num(result.reasoningTokens) + ' reasoning'].join(' · ')));
+    box.append(usage);
+  }
   return box;
 }
 
@@ -148,16 +160,34 @@ function showCase(index) {
     announcement.push(active.name);
     for (const [key, label] of Object.entries(labels)) {
       const result = active[key].results[index];
-      answers.append(answer(label, result.changes, item.expected, result));
+      answers.append(answer(label, result.changes, item.expected, result, true));
       announcement.push(label + ' ' + verdict[result.type]);
     }
   }
   get('details').replaceChildren(notices, answers);
+  get('across').hidden = models.length < 2;
+  if (models.length > 1) {
+    const totals = { original: 0, guided: 0 };
+    get('across-heading').textContent = 'Compare all ' + models.length + ' models on ' + item.id;
+    get('across-list').replaceChildren(...models.map(model => {
+      const row = node('div', '', 'comparison');
+      row.append(node('strong', model.name));
+      for (const [key, label] of Object.entries(labels)) {
+        const result = model[key].results[index];
+        if (correct(result)) totals[key]++;
+        row.append(answer(label, result.changes, item.expected, result));
+      }
+      return row;
+    }));
+    get('across-score').textContent = 'Correct · Original ' + totals.original + '/' + models.length
+      + ' → Guided ' + totals.guided + '/' + models.length;
+  }
   get('announce').textContent = announcement.join('. ');
   // A fragment identifies the evidence alone, without a server or local storage.
-  if (online && active) {
+  if (online && active && interactive) {
     const link = new URLSearchParams({ model: active.key, case: item.id, prompt: promptKey });
-    history.replaceState(null, '', '#' + link);
+    try { history.replaceState(null, '', '#' + link); }
+    catch { /* Embedded previews may block history updates. */ }
   }
 }
 
@@ -176,6 +206,9 @@ function refresh(filter = get('filter').value || 'all') {
       return item;
     }));
     get('filter').value = groups[filter]?.length ? filter : 'all';
+    const score = key => (pool.length - groups[key].length) + '/' + pool.length;
+    get('topic-score').textContent = 'Original ' + score('original') + ' → Guided ' + score('guided');
+    get('topic-score').title = 'Exact matches across ' + (topic || 'all topics') + ' before filtering by outcome';
     get('balance').replaceChildren(...[['stable', 'correct on both'], ['fixed', 'fixed'],
       ['regressed', 'regressed'], ['failed', 'incorrect on both']].map(([key, label]) => {
       const link = node('button', groups[key].length + ' ' + label, key);
@@ -193,12 +226,14 @@ function refresh(filter = get('filter').value || 'all') {
 
 get('download').hidden = !online;
 if (online) get('download').href = location.pathname;
-else get('archive').href = 'https://atlasoffline.github.io/reschedulebench/v1.1.html';
+else get('archive').title = 'Requires v1.1.html in the same folder for offline access';
 get('summary').textContent = cases.length + ' fictional notice pairs · Two prompts' +
   (models.length ? ' · ' + models.length + (models.length === 1 ? ' model' : ' models') : '') +
   ' · Exact date, time and venue';
 get('waiting').hidden = !!models.length;
-for (const id of ['scores', 'toggle', 'hint', 'legend', 'model', 'filter', 'balance']) get(id).hidden = !models.length;
+for (const id of ['scores', 'toggle', 'hint', 'legend', 'model', 'filter', 'balance', 'topic-score']) {
+  get(id).hidden = !models.length;
+}
 for (const model of models) {
   get('model').append(option(model.key, model.name));
   get('model-ids').append(node('li', model.id));
@@ -223,4 +258,7 @@ if (active && selected < 0) {
   selected = all.find(i => matches('fixed', i) || matches('regressed', i))
     ?? all.find(i => matches('failed', i)) ?? 0;
 }
+let interactive = false;
 refresh('all');
+interactive = true;
+if (requestedCase) get('review').scrollIntoView({ block: 'start' });
