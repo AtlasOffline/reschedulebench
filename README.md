@@ -4,11 +4,11 @@
 
 **Did the meeting actually move?** Compare five models on 50 fictional notice pairs, or score your own extractor. The benchmark checks whether a new date, time or venue is confirmed.
 
-**[Interactive report](docs/report.html)** · [How scoring works](protocol/README.md) · [MIT](LICENSE)
+**[Open the live report](https://atlasoffline.github.io/reschedulebench/report.html)** · [Offline copy](docs/report.html) · [How scoring works](protocol/README.md) · [MIT](LICENSE)
 
-On GitHub, choose **Download raw file** on the report page, then open the HTML file in a browser. It works offline without an account or installation. Try **Original → vm-06** to see how four models missed the same online hearing. The case review shows both prompts’ answers together.
+Try **Original → vm-06** to see how four models missed the same online hearing. The case review shows both prompts’ answers together. Select **Download HTML** in the live report to keep a copy that works offline. No account, installation or API calls are needed to explore the results.
 
-[![Original and clarified answers for the same hearing in Rowan Room](docs/comparison.png)](docs/report.html)
+[![Original and clarified answers for the same hearing in Rowan Room](docs/comparison.png)](https://atlasoffline.github.io/reschedulebench/report.html)
 
 ## Replay the results
 

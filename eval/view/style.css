@@ -61,6 +61,23 @@ header { background: white; border-bottom: 1px solid var(--rule) }
 }
 #guide-button { gap: 7px; min-height: 40px; color: var(--ink) }
 #guide-button:hover { color: var(--teal) }
+#download {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 620;
+  color: #006552;
+  background: #edf9f5;
+  text-decoration: none;
+}
+#download svg { stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none }
+#download:hover { background: #dbf5e9 }
+#download:focus-visible { outline: 3px solid #3767ba; outline-offset: 3px }
 .intro { justify-content: space-between; gap: 20px; margin: 31px 0 23px }
 h1 { font-size: clamp(1.8rem, 3vw, 2.25rem); line-height: 1.2; letter-spacing: -.052em; font-weight: 680 }
 #summary { color: var(--muted); margin-top: 6px; font-size: 14px }
@@ -286,6 +303,10 @@ ul { list-style: none; padding: 0; font: 13px/1.6 var(--mono); overflow-wrap: an
   .key span { font-size: 12px }
   .hint { margin-bottom: 17px }
 }
+@media(max-width:620px) {
+  #download span { display: none }
+  #download { min-width: 40px; padding: 0 6px }
+}
 @media(max-width:530px) {
   .wrap { width: 93% }
   .bar { gap: 5px }
@@ -313,7 +334,7 @@ ul { list-style: none; padding: 0; font: 13px/1.6 var(--mono); overflow-wrap: an
 }
 @media print {
   body { background: white; padding: 0 }
-  #tabs, #guide-button, #pager, #instruction, dialog { display: none }
+  #tabs, #guide-button, #download, #pager, #instruction, dialog { display: none }
   .wrap { width: 100% }
   tr, #review { break-inside: avoid }
   .strip, .key, .tag { print-color-adjust: exact }

@@ -54,7 +54,7 @@ test('report preserves literal notice text but excludes private fields at every 
 });
 
 // Minimal controls for exercising the embedded script without a browser or npm.
-function openReport(html) {
+function openReport(html, location) {
   function element() {
     return {
       children: [], classList: { toggle() {}, add() {}, remove() {} },
@@ -71,9 +71,21 @@ function openReport(html) {
   controls.data.textContent = embedded(html);
   const document = { createElement: element, getElementById: id => controls[id], querySelector: element };
   const window = { matchMedia: () => ({ matches: false }) };
-  runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1], { document, window }, { timeout: 1000 });
+  runInNewContext(html.match(/<script>([\s\S]+?)<\/script>/)[1], { document, window, location }, { timeout: 1000 });
   return controls;
 }
+
+test('hosted report downloads its own path and the saved file never needs the host', () => {
+  const html = renderHtml(fixture());
+  const pathname = '/project/report.html';
+  const live = openReport(html, { protocol: 'https:', pathname });
+  assert.equal(live.download.hidden, false);
+  assert.equal(live.download.href, pathname);
+  assert.equal(live.offline.hidden, true);
+  const file = openReport(html, { protocol: 'file:' });
+  assert.equal(file.download.hidden, true);
+  assert.equal(file.offline.hidden, false);
+});
 
 test('tabs separate the suites and withhold scores for pending or incomplete models', () => {
   const input = fixture();

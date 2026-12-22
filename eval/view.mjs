@@ -55,7 +55,13 @@ export function renderHtml(data) {
       RescheduleBench
       <span id="version"></span>
     </div>
-    <span class="offline">Offline report</span>
+    <span id="offline" class="offline">Offline report</span>
+    <a id="download" href="./report.html" download="RescheduleBench.html" aria-label="Download HTML for offline use" title="Download HTML for offline use" hidden>
+      <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+        <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/>
+      </svg>
+      <span>Download HTML</span>
+    </a>
     <button type="button" id="guide-button" aria-haspopup="dialog">
       <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
         <circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.1"/>

@@ -188,6 +188,10 @@ function showSuite(index) {
 }
 
 byId('version').textContent = 'v' + version;
+const online = ['http:', 'https:'].includes(globalThis.location?.protocol);
+byId('offline').hidden = online;
+byId('download').hidden = !online;
+if (online) byId('download').href = globalThis.location.pathname;
 for (const model of models) byId('models').append(element('li', model.id));
 byId('guide-button').onclick = () => byId('guide').showModal();
 byId('prev').onclick = () => showCase((caseIndex + suite.count - 1) % suite.count);
